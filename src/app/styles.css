@@ -1,0 +1,22 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter/index.css';
+@import '@fontsource/jetbrains-mono/latin-400.css';
+@import './workspace.css';
+@plugin "daisyui" {
+  themes: false;
+}
+@plugin "daisyui/theme" {
+  name: 'graphite';
+  default: true;
+  color-scheme: dark;
+  --color-base-100: #171819;
+  --color-base-200: #202123;
+  --color-base-300: #303234;
+  --color-base-content: #e7e9eb;
+  --color-primary: #64e4b2;
+  --color-primary-content: #0e2920;
+  --color-error: #ff9393;
+  --color-error-content: #370a0a;
+  --radius-field: 0.45rem;
+  --radius-box: 0.625rem;
+}

@@ -1,0 +1,23 @@
+<!doctype html>
+<meta
+  http-equiv="Content-Security-Policy"
+  content="default-src 'none'; script-src 'unsafe-inline' blob:; worker-src blob:; connect-src 'none'"
+/>
+<script>
+  window.onmessage = ({ data, ports, source }) => {
+    if (source !== window.parent || !ports[0]) return
+    window.onmessage = null
+    const port = ports[0]
+    const fail = (message) => port.postMessage({ type: 'failed', message })
+    try {
+      const url = URL.createObjectURL(new Blob([data.runner], { type: 'text/javascript' }))
+      const host = new Worker(url)
+      const channel = new MessageChannel()
+      channel.port1.onmessage = (event) => port.postMessage(event.data)
+      host.onerror = (event) => fail(event.message || 'Unable to start the sandbox worker.')
+      host.postMessage({ source: data.source, core: data.core }, [channel.port2])
+    } catch (error) {
+      fail(String(error))
+    }
+  }
+</script>
