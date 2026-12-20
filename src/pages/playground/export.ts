@@ -25,10 +25,27 @@ export function download(example: Example, files: Files) {
     },
   }
   archive['package.json'] = JSON.stringify(pkg, null, 2)
-  archive['vite.config.js'] =
-    "import threadly from '@threadlyjs/unplugin/vite'\nexport default {plugins:[threadly({crossOriginIsolation:true})],build:{target:'es2022'}}\n"
-  archive['index.html'] =
-    `<!doctype html><meta charset="utf-8"><title>Threadly</title><link rel="stylesheet" href="./lab.css"><div id="root">${example.lab ? '' : 'Open the browser console to see results.'}</div><script type="module" src="./${example.entry}"></script>`
+  archive['vite.config.js'] = `import threadly from '@threadlyjs/unplugin/vite'
+
+export default {
+  plugins: [threadly({ crossOriginIsolation: true })],
+  build: { target: 'es2022' },
+}
+`
+  archive['index.html'] = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Threadly</title>
+    <link rel="stylesheet" href="./lab.css" />
+  </head>
+  <body>
+    <div id="root">${example.lab ? '' : 'Open the browser console to see results.'}</div>
+    <script type="module" src="./${example.entry}"></script>
+  </body>
+</html>
+`
   archive['lab.css'] = labStyle
   archive['README.md'] =
     '# ' +

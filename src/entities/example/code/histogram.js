@@ -1,6 +1,7 @@
 import { parallel, pool, thread } from '@threadlyjs/core'
 
 const workers = pool({ size: 3 })
+
 const histogram = thread((pixels) => {
   const bins = new Uint32Array(8)
   for (const pixel of pixels) bins[pixel >> 5]++

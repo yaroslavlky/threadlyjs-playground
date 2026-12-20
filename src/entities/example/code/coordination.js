@@ -1,10 +1,17 @@
-import { channel, barrier, thread, shutdown } from '@threadlyjs/core'
+import {
+  channel,
+  barrier,
+  thread,
+  shutdown,
+} from '@threadlyjs/core'
 
-// The handles stay on the caller. Only numbers cross the worker boundary.
+// Keep both handles here. Only numbers go to the workers.
 const capacity = 1
 const queue = channel(capacity)
 const gate = barrier(2)
+
 const square = thread((n) => n * n)
+
 async function producer() {
   for (const n of [2, 3, 4, 5]) {
     await queue.send(n)
@@ -12,6 +19,7 @@ async function producer() {
   }
   queue.close()
 }
+
 async function consumer() {
   let total = 0
   for (;;) {
@@ -23,8 +31,13 @@ async function consumer() {
   console.log('Consumer ready')
   return total
 }
+
 try {
-  const [, a, b] = await Promise.all([producer(), consumer(), consumer()])
+  const [, a, b] = await Promise.all([
+    producer(),
+    consumer(),
+    consumer(),
+  ])
   console.log('Sum of squares:', a + b)
 } finally {
   queue.close()

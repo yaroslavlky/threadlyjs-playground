@@ -16,6 +16,7 @@ const pending = search.run(['thr'], {
 
 const abortMs = 120
 setTimeout(() => controller.abort('Superseded'), abortMs)
+
 try {
   console.log(await pending)
 } catch (reason) {

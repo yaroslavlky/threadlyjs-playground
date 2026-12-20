@@ -1,16 +1,40 @@
-import { thread, shared, atomic, watch, mutex, shutdown, capabilities } from '@threadlyjs/core'
+import {
+  thread,
+  shared,
+  atomic,
+  watch,
+  mutex,
+  shutdown,
+  capabilities,
+} from '@threadlyjs/core'
 
 const root = document.getElementById('root')
-root.innerHTML = `<h2>Concurrent counters</h2>
-<label>Increments per task <input type="range" min="100" max="2000" step="100" value="500"></label>
-<button>Run two tasks</button><progress value="0"></progress><output></output>`
+root.innerHTML = /* HTML */ `
+  <h2>Concurrent counters</h2>
+  <label>
+    Increments per task
+    <input
+      type="range"
+      min="100"
+      max="2000"
+      step="100"
+      value="500"
+    />
+  </label>
+  <button>Run two tasks</button>
+  <progress value="0"></progress>
+  <output></output>
+`
+
 const button = root.querySelector('button')
 const output = root.querySelector('output')
 const progress = root.querySelector('progress')
+
 const count = thread(async (state, lock, record, n) => {
   for (let i = 0; i < n; i++) {
     const before = state.unsafe
-    if (i % 20 === 0) await new Promise((resolve) => setTimeout(resolve, 1))
+    if (i % 20 === 0)
+      await new Promise((resolve) => setTimeout(resolve, 1))
     state.unsafe = before + 1
     atomic.add(state, 'safe', 1)
   }
@@ -24,6 +48,7 @@ const count = thread(async (state, lock, record, n) => {
     release()
   }
 })
+
 async function run() {
   button.disabled = true
   const n = Number(root.querySelector('input').value)
@@ -53,7 +78,10 @@ async function run() {
   })
   try {
     render()
-    await Promise.all([count(state, lock, record, n), count(state, lock, record, n)])
+    await Promise.all([
+      count(state, lock, record, n),
+      count(state, lock, record, n),
+    ])
     render()
     const previous = atomic.sub(state, 'safe', 1)
     const reduced = atomic.exchange(state, 'safe', previous)
@@ -75,5 +103,6 @@ async function run() {
     button.disabled = false
   }
 }
+
 button.onclick = run
 run()

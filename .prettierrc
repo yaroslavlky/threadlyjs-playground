@@ -1,1 +1,19 @@
-{ "singleQuote": true, "semi": false, "printWidth": 100 }
+{
+  "singleQuote": true,
+  "semi": false,
+  "printWidth": 100,
+  "overrides": [
+    {
+      "files": [
+        "src/entities/example/code/*",
+        "labs/samples/*",
+        "labs/orders.js",
+        "labs/native.js"
+      ],
+      "options": {
+        "printWidth": 64,
+        "htmlWhitespaceSensitivity": "ignore"
+      }
+    }
+  ]
+}

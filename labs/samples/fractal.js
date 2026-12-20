@@ -1,7 +1,28 @@
 import { thread, parallel, pool } from '@threadlyjs/core'
+
 const root = document.getElementById('root')
-root.innerHTML =
-  '<h2>Mandelbrot tiles</h2><label>Workers <input type="number" min="1" max="4" value="3"></label><label>Iterations <input type="range" min="30" max="400" value="120"></label><label>Resolution <select><option>480</option><option>960</option></select></label><button>Render</button><canvas></canvas><output></output>'
+root.innerHTML = /* HTML */ `
+  <h2>Mandelbrot tiles</h2>
+  <label>
+    Workers
+    <input type="number" min="1" max="4" value="3" />
+  </label>
+  <label>
+    Iterations
+    <input type="range" min="30" max="400" value="120" />
+  </label>
+  <label>
+    Resolution
+    <select>
+      <option>480</option>
+      <option>960</option>
+    </select>
+  </label>
+  <button>Render</button>
+  <canvas></canvas>
+  <output></output>
+`
+
 const tile = thread((y0, width, limit) => {
   const data = new Uint8ClampedArray(width * 16 * 4)
   for (let i = 0; i < width * 16; i++) {
@@ -16,7 +37,8 @@ const tile = thread((y0, width, limit) => {
       a = temp
       k++
     }
-    const t = k === limit ? 0 : Math.min(1, Math.sqrt(k / limit) * 1.6)
+    const t =
+      k === limit ? 0 : Math.min(1, Math.sqrt(k / limit) * 1.6)
     data[i * 4] = 180 * t * t
     data[i * 4 + 1] = 245 * t
     data[i * 4 + 2] = 240 * Math.sin(t * 2.7)
@@ -24,13 +46,18 @@ const tile = thread((y0, width, limit) => {
   }
   return data
 })
+
 const button = root.querySelector('button')
+
 async function run() {
   const canvas = root.querySelector('canvas')
   const width = Number(root.querySelector('select').value)
   canvas.width = width
   canvas.height = width * 0.6
-  const [size, limit] = Array.from(root.querySelectorAll('input'), (input) => Number(input.value))
+  const [size, limit] = Array.from(
+    root.querySelectorAll('input'),
+    (input) => Number(input.value),
+  )
   const concurrency = Math.min(4, Math.max(1, Math.floor(size)))
   const workers = pool({ size: concurrency })
   const output = root.querySelector('output')
@@ -39,10 +66,15 @@ async function run() {
   const start = performance.now()
   try {
     await parallel(
-      Array.from({ length: canvas.height / 16 }, (_, i) => i * 16),
+      Array.from(
+        { length: canvas.height / 16 },
+        (_, i) => i * 16,
+      ),
       async (y) => {
         const data = await workers.run(tile, [y, width, limit])
-        canvas.getContext('2d').putImageData(new ImageData(data, width), 0, y)
+        canvas
+          .getContext('2d')
+          .putImageData(new ImageData(data, width), 0, y)
         output.textContent =
           ++done +
           ' tiles · ' +
@@ -58,5 +90,6 @@ async function run() {
     button.disabled = false
   }
 }
+
 button.onclick = run
 run()
