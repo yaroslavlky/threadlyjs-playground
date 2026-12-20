@@ -63,6 +63,17 @@ function browserRuntime(): Plugin {
 
 export default defineConfig({
   base: '/threadlyjs-playground/',
+  // Dedicated workers need to fall under the lab service worker scope on Pages.
+  worker: {
+    rolldownOptions: {
+      output: {
+        entryFileNames: ({ name }) =>
+          name.includes('.threadly-worker')
+            ? 'labs/workers/[name]-[hash].js'
+            : 'assets/[name]-[hash].js',
+      },
+    },
+  },
   plugins: [threadly({ crossOriginIsolation: true }), react(), tailwindcss(), browserRuntime()],
   build: { target: 'es2022', rollupOptions: { input: ['index.html', 'labs/index.html'] } },
 })
