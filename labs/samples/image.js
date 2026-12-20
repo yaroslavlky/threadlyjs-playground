@@ -1,5 +1,22 @@
 import { thread, pool, parallel } from '@threadlyjs/core'
 
+// Each worker adjusts one tile and counts its brightness levels.
+const filter = thread((pixels, exposure) => {
+  const bins = new Uint32Array(256)
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (!pixels[i + 3]) continue
+    for (let j = 0; j < 3; j++) pixels[i + j] += exposure
+    bins[
+      Math.round(
+        0.2126 * pixels[i] +
+          0.7152 * pixels[i + 1] +
+          0.0722 * pixels[i + 2],
+      )
+    ]++
+  }
+  return { pixels, bins }
+})
+
 const root = document.getElementById('root')
 root.innerHTML = /* HTML */ `
   <h2>Image processing</h2>
@@ -28,22 +45,6 @@ ramp.addColorStop(1, '#ffee83')
 ctx.fillStyle = ramp
 ctx.fillRect(0, 0, 480, 288)
 let original = ctx.getImageData(0, 0, 480, 288)
-
-const filter = thread((pixels, exposure) => {
-  const bins = new Uint32Array(256)
-  for (let i = 0; i < pixels.length; i += 4) {
-    if (!pixels[i + 3]) continue
-    for (let j = 0; j < 3; j++) pixels[i + j] += exposure
-    bins[
-      Math.round(
-        0.2126 * pixels[i] +
-          0.7152 * pixels[i + 1] +
-          0.0722 * pixels[i + 2],
-      )
-    ]++
-  }
-  return { pixels, bins }
-})
 
 let active
 

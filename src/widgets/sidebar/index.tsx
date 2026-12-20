@@ -1,10 +1,24 @@
-import { Search, X, ArrowUpRight } from 'lucide-react'
+import { Search, X, ArrowUpRight, MonitorPlay } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { NavLink } from 'react-router'
 import { examples, groups } from '../../entities/example'
 
-export function Sidebar({ close }: { close?: () => void }) {
+export type Filter = 'All' | 'Code' | 'Demos'
+export function Sidebar({
+  close,
+  filter,
+  setFilter,
+}: {
+  close?: () => void
+  filter: Filter
+  setFilter: (filter: Filter) => void
+}) {
   const [query, setQuery] = useState('')
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!query) list.current?.querySelector('.active')?.scrollIntoView({ block: 'nearest' })
+  }, [filter, query])
+
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
@@ -23,6 +37,16 @@ export function Sidebar({ close }: { close?: () => void }) {
   }, [])
 
   const match = (title: string) => title.toLowerCase().includes(query.trim().toLowerCase())
+  const visibleGroups = groups
+    .map((group) => ({
+      ...group,
+      examples: group.examples.filter(
+        (item) =>
+          (filter === 'All' || (filter === 'Demos') === !!item.lab) &&
+          match([item.title, item.description, ...Object.values(item.files)].join(' ')),
+      ),
+    }))
+    .filter((group) => group.examples.length)
   return (
     <nav className="sidebar" aria-label="Examples">
       <div className="sidebar-heading">
@@ -38,34 +62,49 @@ export function Sidebar({ close }: { close?: () => void }) {
         <input
           type="search"
           aria-label="Search examples"
-          placeholder="Search examples"
+          placeholder="Find examples"
           ref={input}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
         {!query && <kbd className="kbd kbd-xs">/</kbd>}
       </label>
-      <div className="groups">
-        {groups.map((group) => {
-          const visible = group.examples.filter((item) =>
-            match([item.title, item.description, ...Object.values(item.files)].join(' ')),
-          )
-          if (!visible.length) return null
+      <div className="example-filters" role="group" aria-label="Example type">
+        {(['All', 'Code', 'Demos'] as const).map((type) => (
+          <button key={type} aria-pressed={type === filter} onClick={() => setFilter(type)}>
+            {type}
+          </button>
+        ))}
+      </div>
+      <div className="groups" ref={list}>
+        {visibleGroups.map((group) => {
           return (
             <div key={group.title}>
               <h2>{group.title}</h2>
-              {visible.map(({ id, icon: Icon, title }) => (
+              {group.examples.map(({ id, icon: Icon, title, lab }) => (
                 <NavLink key={id} to={'/' + id} onClick={close}>
                   <Icon size={17} />
                   <span>{title}</span>
+                  {lab && <MonitorPlay className="demo-icon" aria-hidden size={14} />}
                 </NavLink>
               ))}
             </div>
           )
         })}
-        {!examples.some((item) =>
-          match([item.title, item.description, ...Object.values(item.files)].join(' ')),
-        ) && <p className="hint">No matching examples.</p>}
+        {!visibleGroups.length && (
+          <div className="hint">
+            No matches here.{' '}
+            <button
+              onClick={() => {
+                setFilter('All')
+                setQuery('')
+                input.current?.focus()
+              }}
+            >
+              Clear filters
+            </button>
+          </div>
+        )}
       </div>
       <a
         className="package-link"

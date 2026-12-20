@@ -2,7 +2,11 @@
 
 [Open the playground](https://yaroslavlky.github.io/threadlyjs-playground/) · [Threadly docs](https://yaroslavlky.github.io/threadlyjs/) · [Russian docs](https://yaroslavlky.github.io/threadlyjs/ru/)
 
-Run an example with **Ctrl+Enter** or **⌘+Enter**. Select a row on the execution timeline to inspect its queue, round trip, worker interval and transferred bytes. Sliders edit numeric constants in the source. Run again to see the effect. Search by API name, title or source text.
+Open **Your first worker** and press **Reverse inputs**, then **Run code** (Ctrl+Enter or ⌘+Enter). Which task finished first? Compare the right edge of each bar with the order in the console. Select a bar for its timings.
+
+- Switch between **Code** for editable examples and **Demos** for visual previews. Press **/** to search by API, title or source text. Hide the sidebar with **Toggle examples** for more editing space.
+- **Format** (Shift+Alt+F) runs Prettier on the active source file. Undo in one step with Ctrl+Z or ⌘+Z. **Wrap lines** changes only the view.
+- Sliders edit constants in the source. Run again to see what changed.
 
 ## Editable experiments
 
@@ -25,16 +29,16 @@ Run an example with **Ctrl+Enter** or **⌘+Enter**. Select a row on the executi
 
 ### Reading the trace
 
-- Queue starts after the input snapshot and ends at slot assignment. Setup lasts until dispatch, including worker readiness. A rejection before admission has no worker. Actor calls start at dispatch and include a constructor RPC. Actor mailbox waiting time is unavailable.
-- RPC measures dispatch to reply or loss. Worker measures elapsed time from receipt to sending the reply, including awaits and runtime overhead. These intervals overlap. Neither measures CPU usage. A caller can cancel before the worker replies.
-- Created counts all observed task workers including retired ones. Run time covers caller evaluation including startup, excluding compilation. The trace is limited to the first 500 calls and 500 workers. Logs are bounded.
+- Waiting starts after the input snapshot and ends at slot assignment. Setup lasts until dispatch, including worker readiness. A rejection before admission has no worker. Actor calls start at dispatch and include a constructor RPC. Actor mailbox waiting time is unavailable.
+- Round trip measures dispatch to reply or loss. Worker measures elapsed time from receipt to sending the reply, including awaits and runtime overhead. These intervals overlap. Neither measures CPU usage. A caller can cancel before the worker replies.
+- Workers counts all observed task workers including retired ones. Calls sent counts dispatches. Run time covers caller evaluation including startup, excluding compilation. The trace is limited to the first 500 calls and 500 workers. Logs are bounded.
 - The private esbuild bundle adds observation points to the pinned scheduler. The build checks each insertion point. Review build/trace.ts and rerun the browser tests when upgrading packages. Exported projects use the unmodified packages.
 
 ### Editing and sharing
 
 Each run gets a new opaque-origin frame, a dedicated caller worker and real nested workers. The caller has no DOM, app storage or network access. The default limit is 30 seconds. Stop tears down the entire frame. Await all work before the caller exits.
 
-The editor supports the supplied project files, static core imports, flat relative modules and literal worker URLs. Only the entry module goes through Threadly extraction. TypeScript is transpiled in the browser without a separate type-check gate. Cyclic imports and arbitrary npm dependencies are unsupported. Generated tabs show the most recent compilation before sandbox URL rewriting.
+The editor supports the supplied project files, static core imports, flat relative modules and literal worker URLs. Only the entry module goes through Threadly extraction. TypeScript is transpiled in the browser without a separate type-check gate. Cyclic imports and arbitrary npm dependencies are unsupported. Generated tabs show the most recent compilation before sandbox URL rewriting. Prettier formats these read-only copies for display when possible. Execution uses the original compiler output.
 
 Drafts persist per example. Reset restores all files and runs the original. Shared links contain readable source in the fragment. Review before running or exporting. Edited drafts and code from links require an explicit run. Only the fixed set of files in the chosen example can be loaded. A shared link does not overwrite your draft.
 

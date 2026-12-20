@@ -1,28 +1,6 @@
 import { thread, parallel, pool } from '@threadlyjs/core'
 
-const root = document.getElementById('root')
-root.innerHTML = /* HTML */ `
-  <h2>Mandelbrot tiles</h2>
-  <label>
-    Workers
-    <input type="number" min="1" max="4" value="3" />
-  </label>
-  <label>
-    Iterations
-    <input type="range" min="30" max="400" value="120" />
-  </label>
-  <label>
-    Resolution
-    <select>
-      <option>480</option>
-      <option>960</option>
-    </select>
-  </label>
-  <button>Render</button>
-  <canvas></canvas>
-  <output></output>
-`
-
+// Each call draws a strip 16 pixels high.
 const tile = thread((y0, width, limit) => {
   const data = new Uint8ClampedArray(width * 16 * 4)
   for (let i = 0; i < width * 16; i++) {
@@ -46,6 +24,29 @@ const tile = thread((y0, width, limit) => {
   }
   return data
 })
+
+const root = document.getElementById('root')
+root.innerHTML = /* HTML */ `
+  <h2>Mandelbrot tiles</h2>
+  <label>
+    Workers
+    <input type="number" min="1" max="4" value="3" />
+  </label>
+  <label>
+    Iterations
+    <input type="range" min="30" max="400" value="120" />
+  </label>
+  <label>
+    Resolution
+    <select>
+      <option>480</option>
+      <option>960</option>
+    </select>
+  </label>
+  <button>Render</button>
+  <canvas></canvas>
+  <output></output>
+`
 
 const button = root.querySelector('button')
 

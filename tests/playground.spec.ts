@@ -108,6 +108,11 @@ test('mobile search and example navigation', async ({ page }) => {
   await page.getByRole('searchbox').fill('pool')
   await page.getByRole('link', { name: 'Worker pools' }).click()
   await expect(page.getByRole('heading', { name: 'Worker pools' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Code' })).toBeVisible()
+  await page.getByRole('button', { name: 'Results', exact: true }).click()
+  await expect(page.getByRole('log')).toContainText('Matches')
+  await page.getByRole('button', { name: 'Source', exact: true }).click()
+  await page.getByRole('button', { name: /Run code/ }).click()
   await expect(page.getByRole('log')).toContainText('Matches')
   await expect(page.getByRole('dialog')).not.toBeVisible()
   for (const width of [320, 390, 768, 1024, 1440]) {

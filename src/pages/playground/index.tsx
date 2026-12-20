@@ -1,9 +1,20 @@
-import { ArrowUpRight, BookOpen, Github, Menu, Play, Square } from 'lucide-react'
+import {
+  ArrowUpRight,
+  BookOpen,
+  Github,
+  Menu,
+  Play,
+  Square,
+  PanelLeft,
+  ArrowDownUp,
+  Download,
+  Clock3,
+} from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate, useParams, useSearchParams } from 'react-router'
 import { examples, type Example } from '../../entities/example'
 import { useExecution } from '../../features/execution'
-import { Sidebar } from '../../widgets/sidebar'
+import { Sidebar, type Filter } from '../../widgets/sidebar'
 import { ActivityPanel } from '../../widgets/activity'
 import { CopyButton } from '../../shared/ui/CopyButton'
 import type { Files, Program } from '../../features/execution/model/events'
@@ -12,7 +23,35 @@ import { dependencies } from '../../../package.json'
 
 const CodePanel = lazy(() => import('../../features/editor'))
 
-function Workspace({ example, params }: { example: Example; params: URLSearchParams }) {
+const controlNames: Record<string, string> = {
+  size: 'Workers',
+  maxQueue: 'Queue limit',
+  jobs: 'Jobs',
+  idleMs: 'Idle limit (ms)',
+  abortMs: 'Cancel after (ms)',
+  megabytes: 'Buffer (MB)',
+  calls: 'Calls',
+  concurrency: 'Concurrency',
+  capacity: 'Capacity',
+  amplitude: 'Amplitude',
+  chunks: 'Chunks',
+  batches: 'Batches',
+}
+type Navigation = {
+  filter: Filter
+  setFilter: (value: Filter) => void
+  collapsed: boolean
+  toggle: () => void
+}
+function Workspace({
+  example,
+  params,
+  nav,
+}: {
+  example: Example
+  params: URLSearchParams
+  nav: Navigation
+}) {
   const drawer = useRef<HTMLDialogElement>(null)
   const { entry, files: original } = example
   const shared = params.has('code') || params.has('files')
@@ -36,6 +75,7 @@ function Workspace({ example, params }: { example: Example; params: URLSearchPar
       return original
     }
   })
+  const [showOutput, setShowOutput] = useState(!!example.lab)
   const [files, setFiles] = useState(initial)
   const [timeout, setTimeoutSeconds] = useState(30)
   const latest = useRef(initial)
@@ -68,6 +108,7 @@ function Workspace({ example, params }: { example: Example; params: URLSearchPar
   )
   const runCode = useCallback(() => {
     if (example.lab) return
+    if (window.matchMedia('(max-width: 760px)').matches) setShowOutput(true)
     setLastRun(latest.current)
     start({ files: latest.current, entry, timeout })
   }, [start, entry, timeout, example.lab])
@@ -95,8 +136,12 @@ function Workspace({ example, params }: { example: Example; params: URLSearchPar
     return url.href
   }
 
+  const inputs =
+    example.id === 'first-worker' &&
+    files[entry]!.match(/^const inputs = \[(32, 34, 36|36, 34, 32)\]$/m)
+  const sidebarProps = { filter: nav.filter, setFilter: nav.setFilter }
   return (
-    <div className="workspace">
+    <div className={'workspace' + (nav.collapsed ? ' collapsed' : '')}>
       <header className="topbar">
         <button
           className="btn btn-sm btn-square btn-ghost mobile-menu"
@@ -105,22 +150,46 @@ function Workspace({ example, params }: { example: Example; params: URLSearchPar
         >
           <Menu size={20} />
         </button>
+        <button
+          className="btn btn-sm btn-square btn-ghost nav-toggle"
+          onClick={nav.toggle}
+          aria-label="Toggle examples"
+          title="Toggle examples"
+          aria-expanded={!nav.collapsed}
+        >
+          <PanelLeft size={17} />
+        </button>
         <img width="31" height="31" src={import.meta.env.BASE_URL + 'mark.svg'} alt="" />
         <strong>Threadly</strong>
         <span className="slash">/</span>
         <span className="product">Playground</span>
         <span className="badge badge-sm version">v{dependencies['@threadlyjs/core']}</span>
         <div className="links">
-          <a
-            href={ru ? example.docs.replace('/threadlyjs/', '/threadlyjs/ru/') : example.docs}
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Documentation"
-          >
-            <BookOpen size={16} />
-            <span>{ru ? 'Документация' : 'Docs'}</span>
-            <ArrowUpRight size={13} />
-          </a>
+          <div className="doc-link">
+            <a
+              href={ru ? example.docs.replace('/threadlyjs/', '/threadlyjs/ru/') : example.docs}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="Documentation"
+            >
+              <BookOpen size={16} />
+              <span>{ru ? 'Документация' : 'Docs'}</span>
+              <ArrowUpRight size={13} />
+            </a>
+            <button
+              className="doc-lang"
+              onClick={() => {
+                const url = new URL(location.href)
+                if (ru) url.searchParams.delete('lang')
+                else url.searchParams.set('lang', 'ru')
+                history.replaceState(history.state, '', url)
+                setRu(!ru)
+              }}
+              aria-label="Toggle documentation language"
+            >
+              {ru ? 'RU' : 'EN'}
+            </button>
+          </div>
           <a
             href="https://github.com/yaroslavlky/threadlyjs-playground"
             target="_blank"
@@ -134,10 +203,10 @@ function Workspace({ example, params }: { example: Example; params: URLSearchPar
         </div>
       </header>
       <div className="desktop-nav">
-        <Sidebar />
+        <Sidebar {...sidebarProps} />
       </div>
       <dialog ref={drawer} className="modal drawer-dialog">
-        <Sidebar close={() => drawer.current?.close()} />
+        <Sidebar {...sidebarProps} close={() => drawer.current?.close()} />
         <form method="dialog" className="modal-backdrop">
           <button aria-label="Dismiss examples">Close</button>
         </form>
@@ -147,7 +216,11 @@ function Workspace({ example, params }: { example: Example; params: URLSearchPar
           <h1>
             {example.title} {example.experimental && <small>Experimental</small>}
           </h1>
-          <p>{example.description}</p>
+          <p>
+            {example.description
+              .split('`')
+              .map((piece, i) => (i % 2 ? <code key={i}>{piece}</code> : piece))}
+          </p>
           {example.lab ? (
             <a
               className="btn run-button btn-primary"
@@ -178,15 +251,26 @@ function Workspace({ example, params }: { example: Example; params: URLSearchPar
           )}
         </div>
         <div className="experiment">
+          {inputs && (
+            <button
+              className="reverse"
+              onClick={() => {
+                const reversed = inputs[1]!.split(', ').reverse().join(', ')
+                change(entry, files[entry]!.replace(inputs[0], 'const inputs = [' + reversed + ']'))
+              }}
+            >
+              <ArrowDownUp size={14} /> Reverse inputs
+            </button>
+          )}
           {example.controls?.map(([name, min, max, step = 1]) => {
             const pattern = new RegExp('^const ' + name + ' = ([0-9]+)$', 'm')
             const value = files[entry]!.match(pattern)?.[1]
             return (
               value && (
                 <label key={name}>
-                  {name}{' '}
+                  {controlNames[name] ?? name}{' '}
                   <input
-                    aria-label={name}
+                    aria-label={(controlNames[name] ?? name) + ' (' + name + ')'}
                     type="range"
                     min={min}
                     max={max}
@@ -208,10 +292,10 @@ function Workspace({ example, params }: { example: Example; params: URLSearchPar
             )
           })}
           {example.lab ? (
-            <span>Live preview · Export to edit locally</span>
+            <span>Live preview · Download the project to edit it</span>
           ) : (
-            <label>
-              Timeout{' '}
+            <label className="timeout">
+              <Clock3 size={14} /> Timeout{' '}
               <select value={timeout} onChange={(e) => setTimeoutSeconds(Number(e.target.value))}>
                 {[5, 15, 30, 60].map((n) => (
                   <option key={n} value={n}>
@@ -221,22 +305,20 @@ function Workspace({ example, params }: { example: Example; params: URLSearchPar
               </select>
             </label>
           )}
-          <button
-            className="doc-lang"
-            onClick={() => {
-              const url = new URL(location.href)
-              if (ru) url.searchParams.delete('lang')
-              else url.searchParams.set('lang', 'ru')
-              history.replaceState(history.state, '', url)
-              setRu(!ru)
-            }}
-            aria-label="Toggle documentation language"
-          >
-            Docs · {ru ? 'RU' : 'EN'}
+          <button className="export-button" onClick={() => download(example, files)}>
+            <Download size={14} />
+            Export Vite .zip
           </button>
-          <button onClick={() => download(example, files)}>Export Vite .zip</button>
         </div>
-        <div className="panes">
+        <div className="pane-switch" role="group" aria-label="Workspace view">
+          <button aria-pressed={!showOutput} onClick={() => setShowOutput(false)}>
+            Source
+          </button>
+          <button aria-pressed={showOutput} onClick={() => setShowOutput(true)}>
+            {example.lab ? 'Preview' : 'Results'}
+          </button>
+        </div>
+        <div className="panes" data-output={showOutput}>
           <Suspense
             fallback={
               <div className="editor-loading">
@@ -273,8 +355,11 @@ function Workspace({ example, params }: { example: Example; params: URLSearchPar
 export function Playground() {
   const { id } = useParams()
   const [params] = useSearchParams()
+  const [filter, setFilter] = useState<Filter>('All')
+  const [collapsed, setCollapsed] = useState(false)
+  const nav = { filter, setFilter, collapsed, toggle: () => setCollapsed(!collapsed) }
   const example = examples.find((item) => item.id === id)
 
   if (!example) return <Navigate to="/first-worker" replace />
-  return <Workspace key={id + ':' + location.hash} example={example} params={params} />
+  return <Workspace nav={nav} key={id + ':' + location.hash} example={example} params={params} />
 }

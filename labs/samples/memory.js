@@ -8,6 +8,26 @@ import {
   capabilities,
 } from '@threadlyjs/core'
 
+// Pause between reads and writes to expose lost updates.
+const count = thread(async (state, lock, record, n) => {
+  for (let i = 0; i < n; i++) {
+    const before = state.unsafe
+    if (i % 20 === 0)
+      await new Promise((resolve) => setTimeout(resolve, 1))
+    state.unsafe = before + 1
+    atomic.add(state, 'safe', 1)
+  }
+  const release = await lock.lock()
+  try {
+    record.update((draft) => {
+      draft.batches++
+      draft.total += n
+    })
+  } finally {
+    release()
+  }
+})
+
 const root = document.getElementById('root')
 root.innerHTML = /* HTML */ `
   <h2>Concurrent counters</h2>
@@ -29,25 +49,6 @@ root.innerHTML = /* HTML */ `
 const button = root.querySelector('button')
 const output = root.querySelector('output')
 const progress = root.querySelector('progress')
-
-const count = thread(async (state, lock, record, n) => {
-  for (let i = 0; i < n; i++) {
-    const before = state.unsafe
-    if (i % 20 === 0)
-      await new Promise((resolve) => setTimeout(resolve, 1))
-    state.unsafe = before + 1
-    atomic.add(state, 'safe', 1)
-  }
-  const release = await lock.lock()
-  try {
-    record.update((draft) => {
-      draft.batches++
-      draft.total += n
-    })
-  } finally {
-    release()
-  }
-})
 
 async function run() {
   button.disabled = true

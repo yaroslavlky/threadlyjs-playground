@@ -1,13 +1,13 @@
 :root {
   color-scheme: dark;
-  font: 15px/1.6 system-ui;
-  background: #141617;
+  font: 14px/1.6 system-ui;
+  background: #11151c;
   color: #dfe7ea;
   accent-color: #68dfb3;
 }
 body {
   margin: 0 auto;
-  padding: 20px;
+  padding: 16px;
   max-width: 760px;
 }
 h2 {
@@ -22,13 +22,16 @@ select {
   margin: 5px 5px 5px 0;
   padding: 5px 9px;
   border-radius: 6px;
-  border: 1px solid #404645;
-  background: #222928;
+  border: 1px solid #354054;
+  background: #1c2531;
   max-width: 100%;
   box-sizing: border-box;
 }
 button {
-  color: #8bf2cc;
+  background: #68dfb3;
+  color: #0e2920;
+  font-weight: 600;
+  padding-inline: 14px;
   cursor: pointer;
 }
 button:disabled {
@@ -55,7 +58,11 @@ progress {
   height: 14px;
 }
 label {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: space-between;
 }
 meter {
   width: 100%;

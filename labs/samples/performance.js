@@ -1,6 +1,9 @@
 import { thread, shutdown } from '@threadlyjs/core'
 import { summarize } from '../orders.js'
 
+// Run the same search in a worker and on the main thread.
+const filter = thread((query) => summarize(query))
+
 const root = document.getElementById('root')
 root.innerHTML = /* HTML */ `
   <h2>Main thread vs workers</h2>
@@ -10,7 +13,6 @@ root.innerHTML = /* HTML */ `
   <output></output>
 `
 
-const filter = thread((query) => summarize(query))
 const frame = () =>
   new Promise((resolve) => requestAnimationFrame(resolve))
 let previous = 0,

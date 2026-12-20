@@ -48,6 +48,77 @@ function Timeline({ run }: { run: Run }) {
   const pct = (n: number) => (100 * n) / extent + '%'
   return (
     <div className="trace-view">
+      <div className="legend">
+        <span title="Waiting for a free worker">Waiting</span>
+        <span title="From assignment to dispatch">Setup</span>
+        <span title="From dispatch to reply, including message delivery">Round trip</span>
+        <b>{milliseconds(extent)}</b>
+      </div>
+      <div className="trace-rows">
+        {rows.map((r) => (
+          <button
+            key={r.id}
+            className="trace-row"
+            aria-pressed={selected?.id === r.id}
+            data-state={r.state}
+            onClick={() => setSelection(r.id)}
+          >
+            <span>
+              #{r.id} {r.dispatch ? 'W' + r.dispatch.worker : '—'}
+            </span>
+            <span className="track">
+              {r.assigned > r.start && (
+                <i style={{ left: pct(r.start), width: pct(r.assigned - r.start) }} />
+              )}
+              {r.sent > r.assigned && (
+                <i
+                  className="setup"
+                  style={{ left: pct(r.assigned), width: pct(r.sent - r.assigned) }}
+                />
+              )}
+              <i
+                className={'rpc ' + r.state}
+                style={{ left: pct(r.sent), width: pct(r.end - r.sent) }}
+              />
+            </span>
+            <span>{r.state === 'full' ? 'Rejected' : r.state === 'result' ? 'Done' : r.state}</span>
+          </button>
+        ))}
+      </div>
+      {selected && (
+        <div className="detail" aria-live="polite">
+          <strong>
+            Task {selected.id} {selected.dispatch?.label}
+          </strong>
+          {selected.state === 'full' ? (
+            <span>Queue full · No worker assigned</span>
+          ) : (
+            <>
+              <span>
+                Wait <b>{milliseconds(selected.assigned - selected.start)}</b>
+              </span>
+              {selected.dispatch && (
+                <span>
+                  Setup <b>{milliseconds(selected.sent - selected.assigned)}</b>
+                </span>
+              )}
+              {selected.finish && selected.dispatch && (
+                <span>
+                  Round trip <b>{milliseconds(selected.end - selected.sent)}</b>
+                </span>
+              )}
+              {selected.finish?.handler !== undefined && (
+                <span>
+                  Worker <b>{milliseconds(selected.finish.handler)}</b>
+                </span>
+              )}
+              {selected.bytes && selected.dispatch ? (
+                <span>{selected.bytes.toLocaleString('en-US')} B transferred</span>
+              ) : null}
+            </>
+          )}
+        </div>
+      )}
       <div className="worker-list">
         {run.workers.map((w) => {
           const busy = rows.some((r) => r.dispatch?.worker === w.id && !r.finish)
@@ -66,64 +137,6 @@ function Timeline({ run }: { run: Run }) {
           )
         })}
       </div>
-      <div className="legend">
-        <span>Queue</span>
-        <span>Setup</span>
-        <span>RPC</span>
-        <b>{milliseconds(extent)}</b>
-      </div>
-      {selected && (
-        <div className="detail" aria-live="polite">
-          <strong>
-            #{selected.id} {selected.dispatch?.label} ·{' '}
-            {selected.state === 'full' ? 'QUEUE_FULL' : selected.state}
-          </strong>
-          {selected.state !== 'full' && (
-            <>
-              {' '}
-              · Queue {milliseconds(selected.assigned - selected.start)}
-              {selected.finish && selected.dispatch && (
-                <> · RPC {milliseconds(selected.end - selected.sent)}</>
-              )}
-              {selected.finish?.handler !== undefined && (
-                <> · Worker {milliseconds(selected.finish.handler)}</>
-              )}
-              {selected.bytes ? (
-                <> · {selected.bytes.toLocaleString('en-US')} B transferred</>
-              ) : null}
-            </>
-          )}
-        </div>
-      )}
-      {rows.map((r) => (
-        <button
-          key={r.id}
-          className="trace-row"
-          aria-pressed={selected?.id === r.id}
-          data-state={r.state}
-          onClick={() => setSelection(r.id)}
-        >
-          <span>
-            #{r.id} {r.dispatch ? 'W' + r.dispatch.worker : '—'}
-          </span>
-          <span className="track">
-            {r.assigned > r.start && (
-              <i style={{ left: pct(r.start), width: pct(r.assigned - r.start) }} />
-            )}
-            {r.sent > r.assigned && (
-              <i
-                className="setup"
-                style={{ left: pct(r.assigned), width: pct(r.sent - r.assigned) }}
-              />
-            )}
-            <i
-              className={'rpc ' + r.state}
-              style={{ left: pct(r.sent), width: pct(r.end - r.sent) }}
-            />
-          </span>
-          <span>{r.state === 'full' ? 'Rejected' : r.state}</span>
-        </button>
-      ))}
     </div>
   )
 }
@@ -160,17 +173,23 @@ export function ActivityPanel({
             <Timeline run={run} />
           ) : (
             <span className="hint">
-              {run.phase === 'running' ? 'Starting workers…' : 'No worker activity'}
+              {run.phase === 'running'
+                ? 'Starting workers…'
+                : run.phase === 'idle'
+                  ? 'Review the code, then press Run code to start.'
+                  : run.phase === 'failed'
+                    ? 'Check the console for the error.'
+                    : 'No calls reached a worker.'}
             </span>
           )}
         </div>
         <dl className="metrics">
           <div>
-            <dt>Created</dt>
+            <dt>Workers</dt>
             <dd>{run.workers.length}</dd>
           </div>
           <div>
-            <dt>RPC calls</dt>
+            <dt>Calls sent</dt>
             <dd>{tasks}</dd>
           </div>
           <div title="Elapsed time from starting main.js until it resolves">
