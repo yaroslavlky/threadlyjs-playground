@@ -8,8 +8,11 @@ const histogram = thread((pixels) => {
 })
 
 // Generate six tiles of grayscale pixels.
+const amplitude = 125
 const tiles = Array.from({ length: 6 }, (_, index) =>
-  Uint8Array.from({ length: 65536 }, (_, i) => Math.round(127 + 125 * Math.sin(i / 500 + index))),
+  Uint8Array.from({ length: 65536 }, (_, i) =>
+    Math.round(127 + amplitude * Math.sin(i / 500 + index)),
+  ),
 )
 
 try {

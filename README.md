@@ -1,51 +1,65 @@
 # Threadly Playground
 
-[Open the playground](https://yaroslavlky.github.io/threadlyjs-playground/) · [Threadly documentation](https://yaroslavlky.github.io/threadlyjs/)
+[Open the playground](https://yaroslavlky.github.io/threadlyjs-playground/) · [Threadly docs](https://yaroslavlky.github.io/threadlyjs/) · [Russian docs](https://yaroslavlky.github.io/threadlyjs/ru/)
 
-Edit `main.js` in Monaco and run it with **Ctrl+Enter** or **⌘+Enter**. Open `worker.js` to see the module extracted by the Threadly compiler on the last run. Compare the dispatch count, worker timings and console output as you change the input.
+Run an example with **Ctrl+Enter** or **⌘+Enter**. Select a row on the execution timeline to inspect its queue, round trip, worker interval and transferred bytes. Sliders edit numeric constants in the source. Run again to see the effect. Search by API name, title or source text.
 
-## Experiments
+## Editable experiments
 
-| Example                                                                                 | Try this                                                                        |
-| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| [Your first worker](https://yaroslavlky.github.io/threadlyjs-playground/#/first-worker) | Reverse the inputs. Compare the completion times with the order of the results. |
-| [Capturing values](https://yaroslavlky.github.io/threadlyjs-playground/#/captures)      | Change the tax rate and inspect the capture in the generated module.            |
-| [Error handling](https://yaroslavlky.github.io/threadlyjs-playground/#/errors)          | Pass malformed JSON and check that the next row still succeeds.                 |
-| [Parallel mapping](https://yaroslavlky.github.io/threadlyjs-playground/#/parallel)      | Lower concurrency to one and watch the worker count.                            |
-| [Worker pools](https://yaroslavlky.github.io/threadlyjs-playground/#/pool)              | Increase the pool size from two to four and compare the queue depth.            |
-| [Buffer transfer](https://yaroslavlky.github.io/threadlyjs-playground/#/transfer)       | Remove the transfer list. Check the original buffer's byte length.              |
-| [Cancellation](https://yaroslavlky.github.io/threadlyjs-playground/#/cancellation)      | Delay the abort until the first search has finished.                            |
-| [Task deadlines](https://yaroslavlky.github.io/threadlyjs-playground/#/deadlines)       | Add a second worker to start the short task immediately.                        |
-| [Stateful actors](https://yaroslavlky.github.io/threadlyjs-playground/#/actors)         | Add another cart item and check the running count. Actors are experimental.     |
-| [Image histogram](https://yaroslavlky.github.io/threadlyjs-playground/#/histogram)      | Lower the wave amplitude to move pixels toward the central bins.                |
+| Topic | What to try |
+| --- | --- |
+| [First worker](https://yaroslavlky.github.io/threadlyjs-playground/#/first-worker) | Reverse the inputs. Compare completion order with the returned array. |
+| [Typed order filter](https://yaroslavlky.github.io/threadlyjs-playground/#/typed) | Change the helper in orders.js and inspect both compiler outputs. |
+| [Captures](https://yaroslavlky.github.io/threadlyjs-playground/#/captures) · [Diagnostics](https://yaroslavlky.github.io/threadlyjs-playground/#/diagnostics) | Try a mutable capture and repair it by passing an argument. |
+| [Capabilities](https://yaroslavlky.github.io/threadlyjs-playground/#/capabilities) | Compare the sandbox caller and its worker. |
+| [Task errors](https://yaroslavlky.github.io/threadlyjs-playground/#/errors) · [Worker failure](https://yaroslavlky.github.io/threadlyjs-playground/#/recovery) | Compare a rejected call with a transport failure and replacement. |
+| [Parallel](https://yaroslavlky.github.io/threadlyjs-playground/#/parallel) · [Pool](https://yaroslavlky.github.io/threadlyjs-playground/#/pool) | Compare bounded submission and pool capacity. |
+| [Queue overflow](https://yaroslavlky.github.io/threadlyjs-playground/#/backpressure) | Submit six buffers to two slots and two waiting places. Two rejections retain their buffers. |
+| [Lifecycle](https://yaroslavlky.github.io/threadlyjs-playground/#/lifecycle) | Raise idleMs above 250. Compare close, drain and default pool restart. |
+| [Cancellation](https://yaroslavlky.github.io/threadlyjs-playground/#/cancellation) · [Deadlines](https://yaroslavlky.github.io/threadlyjs-playground/#/deadlines) | Compare a cancellation request with an expired queued call. Startup counts toward the deadline. |
+| [Channel and barrier](https://yaroslavlky.github.io/threadlyjs-playground/#/coordination) | Try a zero-capacity channel. Both coordination handles stay in the caller. |
+| [Transfer](https://yaroslavlky.github.io/threadlyjs-playground/#/transfer) · [Histogram](https://yaroslavlky.github.io/threadlyjs-playground/#/histogram) | Observe detached inputs, then aggregate six brightness histograms. |
+| [Actors](https://yaroslavlky.github.io/threadlyjs-playground/#/actors) · [Mailbox](https://yaroslavlky.github.io/threadlyjs-playground/#/mailbox) | Cross the 64-call boundary and observe ordered state updates. |
+| [Registered workers](https://yaroslavlky.github.io/threadlyjs-playground/#/registered) | Compare entry and register keys across two editable modules. |
+| [CSV batches](https://yaroslavlky.github.io/threadlyjs-playground/#/csv) · [Monte Carlo](https://yaroslavlky.github.io/threadlyjs-playground/#/monte-carlo) | Change the number of independent inputs and inspect the aggregate. |
 
-Drafts stay in local storage per example. Reset restores and runs the original. **Share** copies a URL containing your edits in the fragment. Anyone with that link can read the code. Review shared code before running it. Only unedited built-in examples start automatically.
+### Reading the trace
 
-## Run locally
+- Queue starts after the input snapshot and ends at slot assignment. Setup lasts until dispatch, including worker readiness. A rejection before admission has no worker. Actor calls start at dispatch and include a constructor RPC. Actor mailbox waiting time is unavailable.
+- RPC measures dispatch to reply or loss. Worker measures elapsed time from receipt to sending the reply, including awaits and runtime overhead. These intervals overlap. Neither measures CPU usage. A caller can cancel before the worker replies.
+- Created counts all observed task workers including retired ones. Run time covers caller evaluation including startup, excluding compilation. The trace is limited to the first 500 calls and 500 workers. Logs are bounded.
+- The private esbuild bundle adds observation points to the pinned scheduler. The build checks each insertion point. Review build/trace.ts and rerun the browser tests when upgrading packages. Exported projects use the unmodified packages.
 
-Use Node.js 24 and npm. The tests use a locally installed Google Chrome.
+### Editing and sharing
+
+Each run gets a new opaque-origin frame, a dedicated caller worker and real nested workers. The caller has no DOM, app storage or network access. The default limit is 30 seconds. Stop tears down the entire frame. Await all work before the caller exits.
+
+The editor supports the supplied project files, static core imports, flat relative modules and literal worker URLs. Only the entry module goes through Threadly extraction. TypeScript is transpiled in the browser without a separate type-check gate. Cyclic imports and arbitrary npm dependencies are unsupported. Generated tabs show the most recent compilation before sandbox URL rewriting.
+
+Drafts persist per example. Reset restores all files and runs the original. Shared links contain readable source in the fragment. Review before running or exporting. Edited drafts and code from links require an explicit run. Only the fixed set of files in the chosen example can be loaded. A shared link does not overwrite your draft.
+
+## Browser labs
+
+These use bundled source with the real Vite adapter. Only built-in modules run in the preview. The editor shows their read-only source. **Export Vite .zip** includes source, configuration and package versions. Review the project before running npm install and npm run dev locally.
+
+- [UI responsiveness](https://yaroslavlky.github.io/threadlyjs-playground/#/performance) compares the same million-ID query on the DOM thread, a native worker and Threadly. All six calls must return 3,700. Cold and warm samples are illustrative. Frame gaps depend on refresh rate, visibility and system load. Use Open lab to measure in a standalone tab.
+- [Image processing](https://yaroslavlky.github.io/threadlyjs-playground/#/image) transfers tiles, applies exposure and draws the histogram. Files stay local. [Mandelbrot](https://yaroslavlky.github.io/threadlyjs-playground/#/fractal) progressively draws completed tiles.
+- [React](https://yaroslavlky.github.io/threadlyjs-playground/#/react) combines useThreadMemo, useThreadReducer, useThread, useSharedValue and useSharedState. The two state hooks use BroadcastChannel message mode.
+- [Shared counters](https://yaroslavlky.github.io/threadlyjs-playground/#/memory) compares read/write and atomic increments, watch, mutex and shared.json. Lost updates are possible, not guaranteed. [Particles](https://yaroslavlky.github.io/threadlyjs-playground/#/particles) updates disjoint ranges of a fixed array before drawing each frame.
+
+Vite dev and preview set COOP and COEP. On ordinary Pages hosting open **Isolated lab** for the two memory demos. A service worker scoped to the labs directory adds headers on top-level navigation to those demos and reloads the document. It does not cache requests or change the editor sandbox. If service workers or shared memory are unavailable, export and run on localhost in a supported browser.
+
+## Development
+
+Use Node.js 24 and Google Chrome, or set CHROMIUM_PATH to a compatible executable.
 
 ```sh
 npm ci
 npm run dev
-```
-
-Open the URL Vite prints, including `/threadlyjs-playground/`. React Router uses hash routes so individual examples work on GitHub Pages without server rewrites.
-
-```sh
 npm run build
 npm test
 ```
 
-Playwright runs the production build. Pushing to `main` runs the same build and tests before deploying `dist/` to GitHub Pages.
+Playwright exercises the production bundle, including a separate static server without isolation headers. Pull requests run build and tests. Only pushes to main and manual deployments run the Pages deployment.
 
-## How a run works
-
-The app uses React, React Router, Tailwind and daisyUI. The Feature-Sliced Design layers are under `src/`. The app sets up routing and the theme. The playground page connects the sidebar and activity widgets with the editor and execution features. The example entity owns source files and metadata. Shared UI contains the clipboard control.
-
-1. Vite bundles matching versions of the npm compiler and browser runtime, plus their editor declarations. The compiler adapter supplies the registry digest and rejects filesystem access.
-2. Each run creates a sandboxed iframe with an opaque origin. A dedicated worker compiles the program, links the bundled core and runs the caller. The editor stays responsive even if the caller loops forever.
-3. Threadly starts nested Web Workers for the generated module. A small bootstrap holds messages while that module loads. The graph observes actual task dispatches and replies. The displayed worker count includes every task worker created during the run, including retired workers.
-4. The sandbox closes when the top-level module resolves, fails, is stopped or reaches 15 seconds. Await all work you want to observe. Worker times sum dispatch-to-reply intervals. Run time covers evaluation of the caller, including worker startup, and excludes compilation. Overlapping calls can add up to more than the run time.
-
-The editor accepts one JavaScript module with static imports from `@threadlyjs/core`. No project filesystem, network packages or DOM are available in the runner. The examples avoid shared memory because this Pages deployment lacks cross-origin isolation. Use a local project for multi-file builds or shared memory experiments.
+For documentation links use the stable hash route, e.g. [queue overflow](https://yaroslavlky.github.io/threadlyjs-playground/#/backpressure) or [the same example with Russian documentation links](https://yaroslavlky.github.io/threadlyjs-playground/?lang=ru#/backpressure). The language option controls the documentation destination. The editor UI remains in English.

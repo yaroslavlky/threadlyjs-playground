@@ -1,18 +1,21 @@
 import runtime from 'virtual:threadly'
 import sandbox from '../runtime/sandbox.html?raw'
-import type { RunEvent } from './events'
+import type { Program, RunEvent } from './events'
 
 // An opaque origin keeps edited programs away from Pages cookies, storage and DOM.
 // Removing the frame terminates the host and its nested workers, including tight loops.
-export function execute(source: string, receive: (event: RunEvent) => void) {
+export function execute(source: Program, receive: (event: RunEvent) => void) {
   const frame = document.createElement('iframe')
   frame.hidden = true
   frame.sandbox.add('allow-scripts')
   const { port1, port2 } = new MessageChannel()
   const timer = setTimeout(() => {
-    receive({ type: 'failed', message: 'Stopped after 15 seconds. Try a smaller input.' })
+    receive({
+      type: 'failed',
+      message: 'Stopped after ' + source.timeout + ' seconds. Try a smaller input.',
+    })
     dispose()
-  }, 15000)
+  }, source.timeout * 1000)
 
   function dispose() {
     clearTimeout(timer)

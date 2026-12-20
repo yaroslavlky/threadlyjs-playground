@@ -6,49 +6,71 @@ import { useExecution } from '../../features/execution'
 import { Sidebar } from '../../widgets/sidebar'
 import { ActivityPanel } from '../../widgets/activity'
 import { CopyButton } from '../../shared/ui/CopyButton'
+import type { Files, Program } from '../../features/execution/model/events'
+import { download } from './export'
 import { dependencies } from '../../../package.json'
 
 const CodePanel = lazy(() => import('../../features/editor'))
 
-function Workspace({ example, shared }: { example: Example; shared: string | null }) {
+function Workspace({ example, params }: { example: Example; params: URLSearchParams }) {
   const drawer = useRef<HTMLDialogElement>(null)
-  const key = 'threadly:' + example.id
+  const { entry, files: original } = example
+  const shared = params.has('code') || params.has('files')
+  const projectKey = 'threadly:files:' + example.id
+  const single = Object.keys(original).length === 1
+  const key = single ? 'threadly:' + example.id : projectKey
   const [initial] = useState(() => {
-    if (shared !== null) return shared
+    if (example.lab) return original
     try {
-      return localStorage.getItem(key) ?? example.code
+      if (shared || !single) {
+        const raw = shared ? params.get('files') : localStorage.getItem(key)
+        const parsed = raw ? JSON.parse(raw) : {}
+        const files = { ...original }
+        for (const name of Object.keys(files))
+          if (typeof parsed?.[name] === 'string') files[name] = parsed[name]
+        if (params.has('code')) files[entry] = params.get('code')!
+        return files
+      }
+      return { [entry]: localStorage.getItem(key) ?? original[entry]! }
     } catch {
-      return example.code
+      return original
     }
   })
-  const [code, setCode] = useState(initial)
-  // Ctrl+Enter can arrive before React renders the last Monaco edit.
+  const [files, setFiles] = useState(initial)
+  const [timeout, setTimeoutSeconds] = useState(30)
   const latest = useRef(initial)
-  // Only trusted, bundled examples may run automatically.
-  const autoRun = shared === null && initial === example.code ? initial : null
-  const [lastRun, setLastRun] = useState(autoRun)
+  const pristine = JSON.stringify(original)
+  const edited = JSON.stringify(files) !== pristine
+  const [autoRun] = useState<Program | null>(() =>
+    !shared && !example.lab && !edited ? { entry, files: original, timeout } : null,
+  )
+  const [lastRun, setLastRun] = useState(autoRun?.files ?? null)
   const { run, start, stop, clear } = useExecution(autoRun)
   const running = run.phase === 'running'
-
+  const stale = lastRun !== null && JSON.stringify(files) !== JSON.stringify(lastRun)
+  const [ru, setRu] = useState(() => new URLSearchParams(location.search).get('lang') === 'ru')
+  const labUrl = import.meta.env.BASE_URL + 'labs/?lab=' + example.id
   const change = useCallback(
-    (value: string) => {
-      latest.current = value
-      setCode(value)
-      if (shared !== null) return
+    (name: string, value: string) => {
+      if (example.lab || latest.current[name] === value) return
+      const next = { ...latest.current, [name]: value }
+      latest.current = next
+      setFiles(next)
+      if (shared) return
       try {
-        if (value === example.code) localStorage.removeItem(key)
-        else localStorage.setItem(key, value)
+        if (JSON.stringify(next) === pristine) localStorage.removeItem(key)
+        else localStorage.setItem(key, single ? value : JSON.stringify(next))
       } catch {
-        /* The editor also works when local storage is unavailable. */
+        /* Storage is optional. */
       }
     },
-    [key, shared, example.code],
+    [key, shared, single, pristine, example],
   )
-
   const runCode = useCallback(() => {
+    if (example.lab) return
     setLastRun(latest.current)
-    start(latest.current)
-  }, [start])
+    start({ files: latest.current, entry, timeout })
+  }, [start, entry, timeout, example.lab])
 
   useEffect(() => {
     document.title = example.title + ' · Threadly Playground'
@@ -65,7 +87,10 @@ function Workspace({ example, shared }: { example: Example; shared: string | nul
 
   function shareUrl() {
     const url = new URL(location.href)
-    const query = code === example.code ? '' : '?' + new URLSearchParams({ code })
+    const query = !edited
+      ? ''
+      : '?' +
+        new URLSearchParams(single ? { code: files[entry]! } : { files: JSON.stringify(files) })
     url.hash = '/' + example.id + query
     return url.href
   }
@@ -86,9 +111,14 @@ function Workspace({ example, shared }: { example: Example; shared: string | nul
         <span className="product">Playground</span>
         <span className="badge badge-sm version">v{dependencies['@threadlyjs/core']}</span>
         <div className="links">
-          <a href={example.docs} target="_blank" rel="noreferrer" aria-label="Documentation">
+          <a
+            href={ru ? example.docs.replace('/threadlyjs/', '/threadlyjs/ru/') : example.docs}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Documentation"
+          >
             <BookOpen size={16} />
-            <span>Docs</span>
+            <span>{ru ? 'Документация' : 'Docs'}</span>
             <ArrowUpRight size={13} />
           </a>
           <a
@@ -114,25 +144,97 @@ function Workspace({ example, shared }: { example: Example; shared: string | nul
       </dialog>
       <main>
         <div className="example-heading">
-          <h1>{example.title}</h1>
+          <h1>
+            {example.title} {example.experimental && <small>Experimental</small>}
+          </h1>
           <p>{example.description}</p>
+          {example.lab ? (
+            <a
+              className="btn run-button btn-primary"
+              target="_blank"
+              rel="noreferrer"
+              href={labUrl}
+            >
+              {example.memory ? 'Isolated lab' : 'Open lab'} <ArrowUpRight size={15} />
+            </a>
+          ) : (
+            <button
+              className={'btn run-button ' + (running ? 'btn-error' : 'btn-primary')}
+              onClick={running ? stop : runCode}
+              aria-keyshortcuts="Control+Enter Meta+Enter"
+            >
+              {running ? (
+                <>
+                  <Square fill="currentColor" size={13} />
+                  Stop
+                </>
+              ) : (
+                <>
+                  <Play fill="currentColor" size={15} />
+                  Run code<kbd>{navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} ↵</kbd>
+                </>
+              )}
+            </button>
+          )}
+        </div>
+        <div className="experiment">
+          {example.controls?.map(([name, min, max, step = 1]) => {
+            const pattern = new RegExp('^const ' + name + ' = ([0-9]+)$', 'm')
+            const value = files[entry]!.match(pattern)?.[1]
+            return (
+              value && (
+                <label key={name}>
+                  {name}{' '}
+                  <input
+                    aria-label={name}
+                    type="range"
+                    min={min}
+                    max={max}
+                    step={step}
+                    value={value}
+                    onChange={(event) =>
+                      change(
+                        entry,
+                        files[entry]!.replace(
+                          pattern,
+                          'const ' + name + ' = ' + event.target.value,
+                        ),
+                      )
+                    }
+                  />
+                  <b>{value}</b>
+                </label>
+              )
+            )
+          })}
+          {example.lab ? (
+            <span>Live preview · Export to edit locally</span>
+          ) : (
+            <label>
+              Timeout{' '}
+              <select value={timeout} onChange={(e) => setTimeoutSeconds(Number(e.target.value))}>
+                {[5, 15, 30, 60].map((n) => (
+                  <option key={n} value={n}>
+                    {n}s
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <button
-            className={'btn run-button ' + (running ? 'btn-error' : 'btn-primary')}
-            onClick={running ? stop : runCode}
-            aria-keyshortcuts="Control+Enter Meta+Enter"
+            className="doc-lang"
+            onClick={() => {
+              const url = new URL(location.href)
+              if (ru) url.searchParams.delete('lang')
+              else url.searchParams.set('lang', 'ru')
+              history.replaceState(history.state, '', url)
+              setRu(!ru)
+            }}
+            aria-label="Toggle documentation language"
           >
-            {running ? (
-              <>
-                <Square fill="currentColor" size={13} />
-                Stop
-              </>
-            ) : (
-              <>
-                <Play fill="currentColor" size={15} />
-                Run code<kbd>{navigator.platform.includes('Mac') ? '⌘' : 'Ctrl'} ↵</kbd>
-              </>
-            )}
+            Docs · {ru ? 'RU' : 'EN'}
           </button>
+          <button onClick={() => download(example, files)}>Export Vite .zip</button>
         </div>
         <div className="panes">
           <Suspense
@@ -144,19 +246,24 @@ function Workspace({ example, shared }: { example: Example; shared: string | nul
             }
           >
             <CodePanel
-              code={code}
-              edited={code !== example.code}
+              files={files}
+              entry={entry}
+              edited={edited}
+              run={run}
+              readOnly={!!example.lab}
+              stale={stale}
               onChange={change}
-              generated={run.generated}
-              errorLine={code === lastRun ? run.line : undefined}
               onReset={() => {
-                change(example.code)
-                setLastRun(example.code)
-                start(example.code)
+                for (const [name, value] of Object.entries(original)) change(name, value)
+                runCode()
               }}
             />
           </Suspense>
-          <ActivityPanel run={run} clear={clear} stale={lastRun !== null && lastRun !== code} />
+          {example.lab ? (
+            <iframe className="lab" src={labUrl} title={example.title} />
+          ) : (
+            <ActivityPanel run={run} clear={clear} stale={stale} />
+          )}
         </div>
       </main>
     </div>
@@ -167,7 +274,7 @@ export function Playground() {
   const { id } = useParams()
   const [params] = useSearchParams()
   const example = examples.find((item) => item.id === id)
-  const shared = params.get('code')
+
   if (!example) return <Navigate to="/first-worker" replace />
-  return <Workspace key={id + ':' + location.hash} example={example} shared={shared} />
+  return <Workspace key={id + ':' + location.hash} example={example} params={params} />
 }

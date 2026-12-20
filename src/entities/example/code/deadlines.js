@@ -1,6 +1,7 @@
 import { pool, thread } from '@threadlyjs/core'
 
-const workers = pool({ size: 1 })
+const size = 1
+const workers = pool({ size })
 const wait = thread(async (ms) => {
   await new Promise((resolve) => setTimeout(resolve, ms))
   return 'Finished in ' + ms + ' ms'

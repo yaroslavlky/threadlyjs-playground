@@ -1,6 +1,6 @@
-import { Activity, Check, ChevronRight, Cpu, Monitor, Terminal, Trash2 } from 'lucide-react'
-import { useEffect, useRef } from 'react'
-import type { Run, WorkerTrace } from '../../features/execution'
+import { Activity, Check, ChevronRight, Terminal, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import type { Run } from '../../features/execution'
 import { CopyButton } from '../../shared/ui/CopyButton'
 
 const phases = {
@@ -11,51 +11,119 @@ const phases = {
   done: 'Completed',
 }
 
-function milliseconds(value: number) {
+export function milliseconds(value: number) {
   return value >= 1000 ? (value / 1000).toFixed(2) + ' s' : value.toFixed(1) + ' ms'
 }
 
-function Graph({ workers, running }: { workers: WorkerTrace[]; running: boolean }) {
-  const height = workers.length * 64
+function Timeline({ run }: { run: Run }) {
+  const [selection, setSelection] = useState(1)
+  const grouped = new Map<number, Run['trace']>()
+  for (const e of run.trace) {
+    const list = grouped.get(e.id) ?? []
+    list.push(e)
+    grouped.set(e.id, list)
+  }
+  const extent = Math.max(1, run.duration, run.trace.at(-1)?.at ?? 0)
+  const rows = Array.from(grouped, ([id, events]) => {
+    const find = (stage: string) => events.find((e) => e.stage === stage)
+    const start = events[0]!.at
+    const dispatch = find('dispatch')
+    const finish = find('result') ?? find('error') ?? find('lost')
+    const status = find('timeout') ?? find('cancel') ?? find('full') ?? finish
+    const end = finish?.at ?? status?.at ?? extent
+    const assigned = find('assign')?.at ?? end
+    const sent = dispatch?.at ?? end
+    const state =
+      status?.stage ??
+      (run.phase === 'running'
+        ? dispatch
+          ? 'running'
+          : find('assign')
+            ? 'starting'
+            : 'queued'
+        : 'incomplete')
+    return { id, start, assigned, sent, end, state, dispatch, finish, bytes: events[0]!.bytes }
+  })
+  const selected = rows.find((r) => r.id === selection) ?? rows[0]
+  const pct = (n: number) => (100 * n) / extent + '%'
   return (
-    <div className="network" style={{ height }}>
-      <div
-        className="host-node"
-        title="The caller runs in an isolated worker to keep the editor responsive"
-      >
-        <Monitor size={17} />
-        main.js
-      </div>
-      <svg
-        className="connections"
-        viewBox={`0 0 100 ${height}`}
-        preserveAspectRatio="none"
-        aria-hidden="true"
-      >
-        {workers.map((worker, i) => (
-          <path
-            key={worker.id}
-            className={worker.active && running ? 'flow' : ''}
-            d={`M0 ${height / 2} C54 ${height / 2}, 46 ${32 + 64 * i}, 100 ${32 + 64 * i}`}
-          />
-        ))}
-      </svg>
+    <div className="trace-view">
       <div className="worker-list">
-        {workers.map((w) => (
-          <div
-            key={w.id}
-            className="worker-node"
-            title={w.tasks + ' dispatched · ' + milliseconds(w.duration) + ' in completed calls'}
-          >
-            <Cpu size={16} /> <span>Worker {w.id}</span>
-            {running && w.active ? (
-              <span className="loading loading-spinner loading-xs" />
-            ) : (
-              <small>{w.duration ? milliseconds(w.duration) : '—'}</small>
-            )}
-          </div>
-        ))}
+        {run.workers.map((w) => {
+          const busy = rows.some((r) => r.dispatch?.worker === w.id && !r.finish)
+          return (
+            <span key={w.id} className="worker-node">
+              W{w.id} ·{' '}
+              {w.state === 'ready'
+                ? run.phase !== 'running'
+                  ? 'closed'
+                  : busy
+                    ? 'busy'
+                    : 'idle'
+                : w.state}{' '}
+              {w.ready !== undefined && <small>startup {milliseconds(w.ready - w.created)}</small>}
+            </span>
+          )
+        })}
       </div>
+      <div className="legend">
+        <span>Queue</span>
+        <span>Setup</span>
+        <span>RPC</span>
+        <b>{milliseconds(extent)}</b>
+      </div>
+      {selected && (
+        <div className="detail" aria-live="polite">
+          <strong>
+            #{selected.id} {selected.dispatch?.label} ·{' '}
+            {selected.state === 'full' ? 'QUEUE_FULL' : selected.state}
+          </strong>
+          {selected.state !== 'full' && (
+            <>
+              {' '}
+              · Queue {milliseconds(selected.assigned - selected.start)}
+              {selected.finish && selected.dispatch && (
+                <> · RPC {milliseconds(selected.end - selected.sent)}</>
+              )}
+              {selected.finish?.handler !== undefined && (
+                <> · Worker {milliseconds(selected.finish.handler)}</>
+              )}
+              {selected.bytes ? (
+                <> · {selected.bytes.toLocaleString('en-US')} B transferred</>
+              ) : null}
+            </>
+          )}
+        </div>
+      )}
+      {rows.map((r) => (
+        <button
+          key={r.id}
+          className="trace-row"
+          aria-pressed={selected?.id === r.id}
+          data-state={r.state}
+          onClick={() => setSelection(r.id)}
+        >
+          <span>
+            #{r.id} {r.dispatch ? 'W' + r.dispatch.worker : '—'}
+          </span>
+          <span className="track">
+            {r.assigned > r.start && (
+              <i style={{ left: pct(r.start), width: pct(r.assigned - r.start) }} />
+            )}
+            {r.sent > r.assigned && (
+              <i
+                className="setup"
+                style={{ left: pct(r.assigned), width: pct(r.sent - r.assigned) }}
+              />
+            )}
+            <i
+              className={'rpc ' + r.state}
+              style={{ left: pct(r.sent), width: pct(r.end - r.sent) }}
+            />
+          </span>
+          <span>{r.state === 'full' ? 'Rejected' : r.state}</span>
+        </button>
+      ))}
     </div>
   )
 }
@@ -73,14 +141,14 @@ export function ActivityPanel({
   useEffect(() => {
     if (logs.current) logs.current.scrollTop = logs.current.scrollHeight
   }, [run.logs])
-  const tasks = run.workers.reduce((sum, worker) => sum + worker.tasks, 0)
+  const tasks = run.trace.filter((e) => e.stage === 'dispatch').length
   return (
     <aside className="results" aria-label="Results">
       <section className="activity-panel">
         <div className="panel-bar">
           <h2>
             <Activity size={17} />
-            Worker activity
+            Execution timeline
           </h2>
           <span className={'phase ' + (stale ? 'idle' : run.phase)} role="status">
             {run.phase === 'done' && !stale ? <Check size={14} /> : <i />}
@@ -88,8 +156,8 @@ export function ActivityPanel({
           </span>
         </div>
         <div className="graph">
-          {run.workers.length ? (
-            <Graph workers={run.workers} running={run.phase === 'running'} />
+          {run.workers.length || run.trace.length ? (
+            <Timeline run={run} />
           ) : (
             <span className="hint">
               {run.phase === 'running' ? 'Starting workers…' : 'No worker activity'}
@@ -98,11 +166,11 @@ export function ActivityPanel({
         </div>
         <dl className="metrics">
           <div>
-            <dt>Workers</dt>
+            <dt>Created</dt>
             <dd>{run.workers.length}</dd>
           </div>
           <div>
-            <dt>Tasks</dt>
+            <dt>RPC calls</dt>
             <dd>{tasks}</dd>
           </div>
           <div title="Elapsed time from starting main.js until it resolves">

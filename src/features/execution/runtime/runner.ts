@@ -1,48 +1,54 @@
 import { compile } from '@threadlyjs/compiler'
-import { parse } from '@babel/parser'
-import type { Level, RunEvent } from '../model/events'
+import { mount } from './node-adapter'
+import { javascript, linker, moduleUrl } from './link'
+import type { Level, Program, RunEvent, Stage, Trace } from '../model/events'
 
 let emit: (event: RunEvent) => void
-
-function moduleUrl(code: string) {
-  return URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
+let epoch = 0
+let tasks = 0
+let workers = 0
+const ids = new WeakMap<object, number>()
+const clock = () => performance.now() - epoch
+function trace(stage: Stage, id: number, details: Partial<Trace> = {}) {
+  if (id <= 500) emit({ type: 'trace', id, at: clock(), stage, ...details })
+  else if (id === 501 && stage !== 'assign' && stage !== 'dispatch')
+    emit({ type: 'log', level: 'warn', text: 'Trace limited to 500 calls.' })
 }
-
-// Rewrite actual module specifiers only. Comments and string literals are user data.
-function link(code: string, core: string) {
-  const body = parse(code, { sourceType: 'module' }).program.body
-  for (const item of body.reverse()) {
-    if (
-      item.type !== 'ImportDeclaration' &&
-      item.type !== 'ExportNamedDeclaration' &&
-      item.type !== 'ExportAllDeclaration'
-    ) {
-      continue
-    }
-    if (!item.source) continue
-    if (item.source.value !== '@threadlyjs/core') {
-      throw new Error('Only @threadlyjs/core is available. Put helpers in main.js.')
-    }
-    code = code.slice(0, item.source.start!) + JSON.stringify(core) + code.slice(item.source.end!)
-  }
-  return code
+function observe(stage: Stage, input?: object, transfer?: ArrayBuffer[]) {
+  const id = input ? (ids.get(input) ?? ++tasks) : ++tasks
+  if (input) ids.set(input, id)
+  trace(stage, id, { bytes: transfer?.reduce((sum, b) => sum + b.byteLength, 0) })
 }
-
-let workerCount = 0
-
-// Observe the same RPC frames the library sees, without copying arguments or results.
 class TracedWorker extends Worker {
   constructor(url: URL | string, options?: WorkerOptions) {
     super(url, { ...options, type: 'classic' })
-    const worker = ++workerCount
-    emit({ type: 'spawn', worker })
-    let start = 0
+    const worker = ++workers
+    let current = 0
+    let closed = false
+    const lifecycle = (state: 'starting' | 'ready' | 'retired' | 'failed') => {
+      if (closed) return
+      if (state === 'retired' || state === 'failed') {
+        closed = true
+        if (current) trace('lost', current, { worker })
+      }
+      if (worker <= 500) emit({ type: 'lifecycle', worker, state, at: clock() })
+    }
+    lifecycle('starting')
+    const terminate = this.terminate.bind(this)
+    this.terminate = () => {
+      lifecycle('retired')
+      terminate()
+    }
+    this.addEventListener('error', () => lifecycle('failed'))
     const post = this.postMessage.bind(this)
     this.postMessage = (message, options: StructuredSerializeOptions | Transferable[] = {}) => {
       post(message, Array.isArray(options) ? { transfer: options } : options)
       if (message?.type === 'run') {
-        start = performance.now()
-        emit({ type: 'start', worker })
+        current = ids.get(message.input) ?? ++tasks
+        const label = String(message.key).startsWith('actor:')
+          ? String(message.input.method ?? 'constructor').slice(0, 40)
+          : undefined
+        trace('dispatch', current, { worker, label })
       }
     }
     this.addEventListener('message', (event) => {
@@ -55,8 +61,13 @@ class TracedWorker extends Worker {
           level: frame.level === 'warn' || frame.level === 'error' ? frame.level : 'log',
           text: frame.text.slice(0, 8000),
         })
-      } else if (frame?.type === 'result' || frame?.type === 'error') {
-        emit({ type: 'finish', worker, duration: performance.now() - start })
+      } else if (frame?.type === 'ready') lifecycle('ready')
+      else if (current && (frame?.type === 'result' || frame?.type === 'error')) {
+        trace(frame.type, current, {
+          worker,
+          handler: Number.isFinite(frame.elapsed) ? frame.elapsed : undefined,
+        })
+        current = 0
       }
     })
   }
@@ -85,8 +96,9 @@ function redirectConsole(send: (level: Level, text: string) => void) {
 
 // Chrome rejects module Worker entry points with opaque blob origins.
 // Load the module inside a classic worker and preserve RPCs sent during import.
-function taskWorker(module: string) {
+function taskWorker(module: string, timingCode: string) {
   return moduleUrl(`
+    ${timingCode}
     const pending = []
     self.onmessage = event => pending.push(event)
     import(${JSON.stringify(module)}).then(() => {
@@ -97,37 +109,49 @@ function taskWorker(module: string) {
   `)
 }
 
-async function run(source: string, core: string) {
-  const compiled = compile(source, 'main.js', './threadly-worker.js', { workerUrl: true })
-  const runtime = moduleUrl(core)
-  let host = compiled?.code ?? source
-  emit({ type: 'compiled', worker: compiled?.workerCode ?? '' })
-  if (compiled) {
-    const intercept =
-      '(' +
-      redirectConsole.toString() +
-      ')((level, text) => postMessage({type: "playground-log", level, text}));'
-    const worker = moduleUrl(intercept + '\n' + link(compiled.workerCode, runtime))
-    host = host.replace('"./threadly-worker.js"', JSON.stringify(taskWorker(worker)))
-  }
-  const main = moduleUrl(link(host, runtime))
+async function run({ entry, files }: Program, core: string) {
+  mount(files)
+  const source = files[entry]!
+  const compiled = compile(source, entry, './threadly-worker.js', { workerUrl: true })
+  const host = javascript(compiled?.code ?? source, entry)
+  const worker = javascript(compiled?.workerCode ?? '', entry)
+  emit({ type: 'compiled', host, worker })
+  const intercept =
+    '(' +
+    redirectConsole.toString() +
+    ')((level,text)=>postMessage({type:"playground-log",level,text}));'
+  // Measure handler wall time in the worker, separately from RPC round trips.
+  const timing = `
+   let startedAt
+   self.addEventListener('message', e=>{if(e.data?.type==='run')startedAt=performance.now()})
+   const sendReply=self.postMessage.bind(self)
+   self.postMessage=(data,...rest)=>{
+     if(data?.type==='result'||data?.type==='error')data.elapsed=performance.now()-startedAt
+     sendReply(data,...rest)
+   }
+ `
+  const wrap = (code: string) => taskWorker(moduleUrl(intercept + '\n' + code), timing)
+  const link = linker(files, entry, moduleUrl(core), wrap)
+  const main = moduleUrl(link(host, worker ? wrap(link(worker)) : undefined))
   self.Worker = TracedWorker
+  Object.assign(self, { __observe: observe })
   redirectConsole((level, text) => emit({ type: 'log', level, text }))
-  const start = performance.now()
+  epoch = performance.now()
   await import(main)
-  emit({ type: 'done', duration: performance.now() - start })
+  emit({ type: 'done', duration: clock() })
 }
 
 self.onmessage = ({ data, ports }) => {
   self.onmessage = null
-  const port = ports[0]!
-  emit = port.postMessage.bind(port)
+  emit = ports[0]!.postMessage.bind(ports[0]!)
   run(data.source, data.core).catch((error) => {
     const line = error?.loc?.line
     emit({
       type: 'failed',
       message: String(error),
       line: Number.isSafeInteger(line) && line > 0 ? line : undefined,
+      column: error?.loc?.column,
+      file: error?.filename ?? data.source.entry,
     })
   })
 }
