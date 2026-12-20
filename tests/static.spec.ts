@@ -39,6 +39,8 @@ test('shared lab can open in its own isolated tab on static hosting', async ({ p
     await expect(tab.locator('body')).toContainText('Atomic: 1000', { timeout: 35000 })
     expect(await tab.evaluate(() => crossOriginIsolated)).toBe(true)
     expect(await page.evaluate(() => crossOriginIsolated)).toBe(false)
+    await tab.goto(url + 'labs/?lab=particles')
+    await expect(tab.locator('body')).toContainText('512 particles', { timeout: 35000 })
     await tab.close()
   } finally {
     server.closeAllConnections()
