@@ -1,6 +1,7 @@
 import { pool, thread } from '@threadlyjs/core'
 
-const workers = pool({ size: 2, maxQueue: 2 })
+const size = 2
+const workers = pool({ size, maxQueue: 4 })
 const scan = thread((query) => {
   let matches = 0
   for (let id = 1; id <= 1000000; id++) {

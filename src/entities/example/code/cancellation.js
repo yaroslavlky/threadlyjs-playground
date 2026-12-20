@@ -14,7 +14,8 @@ const pending = search.run(['thr'], {
   signal: controller.signal,
 })
 
-setTimeout(() => controller.abort('Superseded'), 120)
+const abortMs = 120
+setTimeout(() => controller.abort('Superseded'), abortMs)
 try {
   console.log(await pending)
 } catch (reason) {

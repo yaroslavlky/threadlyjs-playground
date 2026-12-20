@@ -47,7 +47,9 @@ export function Sidebar({ close }: { close?: () => void }) {
       </label>
       <div className="groups">
         {groups.map((group) => {
-          const visible = group.examples.filter((item) => match(item.title))
+          const visible = group.examples.filter((item) =>
+            match([item.title, item.description, ...Object.values(item.files)].join(' ')),
+          )
           if (!visible.length) return null
           return (
             <div key={group.title}>
@@ -61,9 +63,9 @@ export function Sidebar({ close }: { close?: () => void }) {
             </div>
           )
         })}
-        {!examples.some((item) => match(item.title)) && (
-          <p className="hint">No matching examples.</p>
-        )}
+        {!examples.some((item) =>
+          match([item.title, item.description, ...Object.values(item.files)].join(' ')),
+        ) && <p className="hint">No matching examples.</p>}
       </div>
       <a
         className="package-link"

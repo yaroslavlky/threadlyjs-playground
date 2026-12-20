@@ -1,6 +1,8 @@
 import { readFile, readdir } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import tailwindcss from '@tailwindcss/vite'
+import threadly from '@threadlyjs/unplugin/vite'
+import { schedulerTrace } from './build/trace.ts'
 import react from '@vitejs/plugin-react'
 import { build } from 'esbuild'
 import { defineConfig, type Plugin } from 'vite'
@@ -11,6 +13,7 @@ async function bundle(entry: string) {
   const adapter = resolve('src/features/execution/runtime/node-adapter.ts')
   const result = await build({
     entryPoints: [entry],
+    plugins: entry === '@threadlyjs/core' ? [schedulerTrace] : [],
     bundle: true,
     format: entry === '@threadlyjs/core' ? 'esm' : 'iife',
     platform: 'browser',
@@ -60,6 +63,6 @@ function browserRuntime(): Plugin {
 
 export default defineConfig({
   base: '/threadlyjs-playground/',
-  plugins: [react(), tailwindcss(), browserRuntime()],
-  build: { target: 'es2022' },
+  plugins: [threadly({ crossOriginIsolation: true }), react(), tailwindcss(), browserRuntime()],
+  build: { target: 'es2022', rollupOptions: { input: ['index.html', 'labs/index.html'] } },
 })

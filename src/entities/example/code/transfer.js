@@ -4,7 +4,8 @@ const sum = thread((bytes) => {
   return bytes.reduce((total, byte) => total + byte, 0)
 })
 
-const bytes = new Uint8Array(1024 * 1024).fill(2)
+const megabytes = 1
+const bytes = new Uint8Array(megabytes * 1024 * 1024).fill(2)
 console.log('Initial bytes:', bytes.byteLength)
 
 await sum(bytes)

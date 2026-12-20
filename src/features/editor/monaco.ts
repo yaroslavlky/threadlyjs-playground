@@ -1,3 +1,4 @@
+import 'monaco-editor/esm/vs/basic-languages/typescript/typescript.contribution.js'
 import { editor, Uri } from 'monaco-editor/esm/vs/editor/editor.api.js'
 import 'monaco-editor/esm/vs/editor/contrib/bracketMatching/browser/bracketMatching.js'
 import 'monaco-editor/esm/vs/editor/contrib/clipboard/browser/clipboard.js'
@@ -15,21 +16,23 @@ import LanguageWorker from 'monaco-editor/esm/vs/language/typescript/ts.worker.j
 import runtime from 'virtual:threadly'
 
 self.MonacoEnvironment = {
-  getWorker: (_, label) => (label === 'javascript' ? new LanguageWorker() : new EditorWorker()),
+  getWorker: (_, label) =>
+    label === 'typescript' || label === 'javascript' ? new LanguageWorker() : new EditorWorker(),
 }
 
 const ts = services as typeof import('monaco-editor').typescript
-ts.javascriptDefaults.setCompilerOptions({
-  allowJs: true,
-  allowNonTsExtensions: true,
-  module: ts.ModuleKind.ESNext,
-  target: ts.ScriptTarget.ESNext,
-  moduleResolution: ts.ModuleResolutionKind.NodeJs,
-})
-for (const [uri, text] of Object.entries(runtime.types)) {
-  ts.javascriptDefaults.addExtraLib(text, uri)
+for (const defaults of [ts.javascriptDefaults, ts.typescriptDefaults]) {
+  defaults.setCompilerOptions({
+    allowJs: true,
+    allowNonTsExtensions: true,
+    module: ts.ModuleKind.ESNext,
+    target: ts.ScriptTarget.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.NodeJs,
+  })
+  for (const [uri, text] of Object.entries(runtime.types)) {
+    defaults.addExtraLib(text, uri)
+  }
 }
-
 editor.defineTheme('graphite', {
   base: 'vs-dark',
   inherit: true,
@@ -54,10 +57,22 @@ editor.defineTheme('graphite', {
   },
 })
 
-export function openEditor(node: HTMLElement, code: string) {
-  const model = editor.createModel(code, 'javascript', Uri.file('/main.js'))
-  const workerModel = editor.createModel('', 'javascript', Uri.file('/worker.js'))
-  model.updateOptions({ tabSize: 2, insertSpaces: true })
+export function openEditor(node: HTMLElement, files: Record<string, string>, entry: string) {
+  const models = new Map<string, editor.ITextModel>()
+  function get(name: string) {
+    if (!models.has(name)) {
+      const model = editor.createModel(
+        files[name] ?? '',
+        name.endsWith('.ts') ? 'typescript' : 'javascript',
+        Uri.file('/' + name),
+      )
+      model.updateOptions({ tabSize: 2, insertSpaces: true })
+      models.set(name, model)
+    }
+    return models.get(name)!
+  }
+  for (const file of Object.keys(files)) get(file)
+  const model = get(entry)
   const instance = editor.create(node, {
     model,
     theme: 'graphite',
@@ -83,5 +98,12 @@ export function openEditor(node: HTMLElement, code: string) {
     overviewRulerLanes: 0,
     bracketPairColorization: { enabled: false },
   })
-  return { instance, model, workerModel }
+  return {
+    instance,
+    get,
+    dispose() {
+      instance.dispose()
+      for (const model of models.values()) model.dispose()
+    },
+  }
 }

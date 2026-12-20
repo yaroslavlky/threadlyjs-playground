@@ -14,8 +14,9 @@ const countPrimes = thread((limit) => {
 })
 
 const limits = [1000000, 100000, 500000, 200000]
+const concurrency = 2
 const counts = await parallel(limits, countPrimes, {
-  concurrency: 2,
+  concurrency,
 })
 
 counts.forEach((count, i) => {

@@ -10,15 +10,20 @@ export function createHash(algorithm: string) {
   }
 }
 
-// Relative worker imports trigger a filesystem walk in the Node compiler.
-function unavailable(): never {
-  throw new Error('This playground supports a single file with imports from @threadlyjs/core.')
+// The compiler can inspect the current project's flat virtual directory only.
+let files: Record<string, string> = {}
+export function mount(input: Record<string, string>) {
+  files = input
 }
-export {
-  unavailable as readFileSync,
-  unavailable as realpathSync,
-  unavailable as statSync,
-  unavailable as dirname,
-  unavailable as extname,
-  unavailable as resolve,
+export function resolve(...parts: string[]) {
+  return '/' + parts.join('/').replace(/^\/+/, '').replace(/^\.\//, '')
+}
+export const dirname = () => '/'
+export const extname = (path: string) => path.match(/\.[^.\/]+$/)?.[0] ?? ''
+export const realpathSync = (path: string) => path
+export const statSync = (path: string) =>
+  Object.hasOwn(files, path.slice(1)) ? { isFile: () => true } : undefined
+export function readFileSync(path: string) {
+  if (!statSync(path)) throw Error('Missing module ' + path)
+  return files[path.slice(1)]
 }

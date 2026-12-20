@@ -1,0 +1,62 @@
+:root {
+  color-scheme: dark;
+  font: 15px/1.6 system-ui;
+  background: #141617;
+  color: #dfe7ea;
+  accent-color: #68dfb3;
+}
+body {
+  margin: 0 auto;
+  padding: 20px;
+  max-width: 760px;
+}
+h2 {
+  font-size: 20px;
+  margin: 0 0 12px;
+  letter-spacing: -0.4px;
+}
+button,
+input,
+select {
+  font: inherit;
+  margin: 5px 5px 5px 0;
+  padding: 5px 9px;
+  border-radius: 6px;
+  border: 1px solid #404645;
+  background: #222928;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+button {
+  color: #8bf2cc;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+}
+canvas {
+  display: block;
+  width: 100%;
+  margin: 1rem 0;
+  border-radius: 8px;
+  background: #1a2224;
+}
+output,
+pre {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 14px/1.7 monospace;
+  color: #86e6c6;
+  margin: 1rem 0;
+}
+progress {
+  width: 100%;
+  height: 14px;
+}
+label {
+  display: block;
+}
+meter {
+  width: 100%;
+}
