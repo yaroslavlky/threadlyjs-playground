@@ -1,6 +1,6 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/inter/index.css';
-@import '@fontsource/jetbrains-mono/latin-400.css';
+@import '@fontsource-variable/geist/index.css';
+@import '@fontsource-variable/geist-mono/index.css';
 @import './workspace.css';
 @plugin "daisyui" {
   themes: false;
@@ -9,12 +9,12 @@
   name: 'graphite';
   default: true;
   color-scheme: dark;
-  --color-base-100: #171819;
-  --color-base-200: #202123;
-  --color-base-300: #303234;
-  --color-base-content: #e7e9eb;
-  --color-primary: #64e4b2;
-  --color-primary-content: #0e2920;
+  --color-base-100: #151515;
+  --color-base-200: #222222;
+  --color-base-300: #333333;
+  --color-base-content: #f6f6f6;
+  --color-primary: #ff955d;
+  --color-primary-content: #180e08;
   --color-error: #ff9393;
   --color-error-content: #370a0a;
   --radius-field: 0.45rem;

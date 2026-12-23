@@ -11,6 +11,9 @@ export function download(example: Example, files: Files) {
     scripts: { dev: 'vite', build: 'vite build', preview: 'vite preview' },
     dependencies: {
       '@threadlyjs/core': dependencies['@threadlyjs/core'],
+      ...(example.id === 'dom'
+        ? { '@threadlyjs/browser': dependencies['@threadlyjs/browser'] }
+        : {}),
       ...(example.id === 'react'
         ? {
             '@threadlyjs/react': dependencies['@threadlyjs/react'],
@@ -28,7 +31,7 @@ export function download(example: Example, files: Files) {
   archive['vite.config.js'] = `import threadly from '@threadlyjs/unplugin/vite'
 
 export default {
-  plugins: [threadly({ crossOriginIsolation: true })],
+  plugins: [threadly({ ${example.id === 'dom' ? 'dom: true, ' : ''}crossOriginIsolation: true })],
   build: { target: 'es2022' },
 }
 `

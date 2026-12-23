@@ -36,14 +36,25 @@ export function Sidebar({
     return () => window.removeEventListener('keydown', focusSearch)
   }, [])
 
-  const match = (title: string) => title.toLowerCase().includes(query.trim().toLowerCase())
+  const terms = query.toLowerCase().trim().split(/\s+/)
+  const match = (item: (typeof examples)[number]) => {
+    if (!query) return true
+    const text = [
+      item.title,
+      item.description,
+      item.id,
+      ...Object.keys(item.files),
+      ...Object.values(item.files),
+    ]
+      .join(' ')
+      .toLowerCase()
+    return terms.every((term) => text.includes(term))
+  }
   const visibleGroups = groups
     .map((group) => ({
       ...group,
       examples: group.examples.filter(
-        (item) =>
-          (filter === 'All' || (filter === 'Demos') === !!item.lab) &&
-          match([item.title, item.description, ...Object.values(item.files)].join(' ')),
+        (item) => (filter === 'All' || (filter === 'Demos') === !!item.lab) && match(item),
       ),
     }))
     .filter((group) => group.examples.length)
@@ -64,6 +75,14 @@ export function Sidebar({
           aria-label="Search examples"
           placeholder="Find examples"
           ref={input}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return
+            if (event.key === 'Enter') list.current?.querySelector('a')?.click()
+            if (event.key === 'Escape' && query) {
+              event.preventDefault()
+              setQuery('')
+            }
+          }}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />

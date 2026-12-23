@@ -39,11 +39,30 @@ const [preview, chart] = root.querySelectorAll('canvas')
 const ctx = preview.getContext('2d')
 const plot = chart.getContext('2d')
 const ramp = ctx.createLinearGradient(0, 0, 420, 288)
-ramp.addColorStop(0, '#10112d')
-ramp.addColorStop(0.6, '#368e9e')
-ramp.addColorStop(1, '#ffee83')
+ramp.addColorStop(0, '#372443')
+ramp.addColorStop(0.6, '#c75343')
+ramp.addColorStop(1, '#ffd590')
 ctx.fillStyle = ramp
 ctx.fillRect(0, 0, 480, 288)
+ctx.fillStyle = '#ffdda3'
+ctx.beginPath()
+ctx.arc(315, 120, 55, 0, 2 * Math.PI)
+ctx.fill()
+for (const [layer, color] of [
+  '#a64240',
+  '#672d40',
+  '#30213a',
+].entries()) {
+  ctx.fillStyle = color
+  for (let x = 0; x < 480; x++) {
+    const y =
+      172 +
+      layer * 40 +
+      Math.sin(x / 60 + layer * 2) * 32 +
+      Math.sin(x / 13) * 4
+    ctx.fillRect(x, Math.floor(y), 1, 288)
+  }
+}
 let original = ctx.getImageData(0, 0, 480, 288)
 
 let active
@@ -107,7 +126,7 @@ async function render(file) {
     )
     signal.throwIfAborted()
     plot.clearRect(0, 0, 512, 100)
-    plot.fillStyle = '#79e5c1'
+    plot.fillStyle = '#ff955d'
     const max = Math.max(1, ...totals)
     totals.forEach((n, i) =>
       plot.fillRect(i * 2, 100, 2, (-n * 100) / max),

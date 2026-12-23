@@ -19,6 +19,7 @@ import { ActivityPanel } from '../../widgets/activity'
 import { CopyButton } from '../../shared/ui/CopyButton'
 import type { Files, Program } from '../../features/execution/model/events'
 import { download } from './export'
+import { PaneDivider } from './PaneDivider'
 import { dependencies } from '../../../package.json'
 
 const CodePanel = lazy(() => import('../../features/editor'))
@@ -159,8 +160,15 @@ function Workspace({
         >
           <PanelLeft size={17} />
         </button>
-        <img width="31" height="31" src={import.meta.env.BASE_URL + 'mark.svg'} alt="" />
-        <strong>Threadly</strong>
+        <a
+          className="wordmark"
+          href={'https://yaroslavlky.github.io/threadlyjs/' + (ru ? 'ru/' : '')}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <img width="31" height="31" src={import.meta.env.BASE_URL + 'mark.svg'} alt="" />
+          <strong>Threadly</strong>
+        </a>
         <span className="slash">/</span>
         <span className="product">Playground</span>
         <span className="badge badge-sm version">v{dependencies['@threadlyjs/core']}</span>
@@ -228,7 +236,7 @@ function Workspace({
               rel="noreferrer"
               href={labUrl}
             >
-              {example.memory ? 'Isolated lab' : 'Open lab'} <ArrowUpRight size={15} />
+              {example.isolated ? 'Isolated lab' : 'Open lab'} <ArrowUpRight size={15} />
             </a>
           ) : (
             <button
@@ -292,7 +300,7 @@ function Workspace({
             )
           })}
           {example.lab ? (
-            <span>Live preview · Download the project to edit it</span>
+            <span>Live preview · Export to edit locally</span>
           ) : (
             <label className="timeout">
               <Clock3 size={14} /> Timeout{' '}
@@ -341,6 +349,7 @@ function Workspace({
               }}
             />
           </Suspense>
+          <PaneDivider />
           {example.lab ? (
             <iframe className="lab" src={labUrl} title={example.title} />
           ) : (

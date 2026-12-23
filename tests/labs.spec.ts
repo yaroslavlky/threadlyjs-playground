@@ -120,3 +120,18 @@ for (const [id, result] of [
     }
   })
 }
+
+test('read-only DOM demo analyzes the current input in a worker', async ({ page }) => {
+  await page.goto('./#/dom')
+  const preview = page.frameLocator('iframe.lab')
+  await expect(preview.locator('output')).toHaveText('10 words · 9 unique')
+  await preview.locator('textarea').fill('Воркер читает текст. Воркер считает слова.')
+  await preview.getByRole('button', { name: 'Analyze text' }).click()
+  await expect(preview.locator('output')).toHaveText('6 words · 5 unique')
+  const download = page.waitForEvent('download')
+  await page.getByText('Export Vite .zip').click()
+  const files = unzipSync(await readFile(await (await download).path()))
+  const { dependencies } = JSON.parse(strFromU8(files['package.json']!))
+  expect(dependencies['@threadlyjs/browser']).toBe(dependencies['@threadlyjs/core'])
+  expect(strFromU8(files['vite.config.js']!)).toContain('dom: true')
+})

@@ -1,4 +1,7 @@
-// Scope is /labs/. Only isolate standalone memory demos and their same-origin
+// Apply the expanded lab list to tabs still using the previous policy.
+self.addEventListener('install', (event) => event.waitUntil(self.skipWaiting()))
+
+// Scope is /labs/. Only isolate standalone demos that require shared memory and their same-origin
 // worker scripts. The editor and embedded previews keep their original headers.
 self.addEventListener('fetch', (event) => {
   const request = event.request
@@ -7,7 +10,7 @@ self.addEventListener('fetch', (event) => {
   const document =
     request.mode === 'navigate' &&
     request.destination === 'document' &&
-    ['memory', 'particles'].includes(url.searchParams.get('lab'))
+    ['memory', 'particles', 'dom'].includes(url.searchParams.get('lab'))
   // A dedicated worker must opt into the embedder policy of its creator too.
   if (!document && request.destination !== 'worker') return
   event.respondWith(

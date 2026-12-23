@@ -47,7 +47,7 @@ async function draw() {
     ])
     ctx.clearRect(0, 0, 640, 360)
     for (let i = 0; i < 512; i++) {
-      ctx.fillStyle = i < 256 ? '#68e4b2' : '#82aafd'
+      ctx.fillStyle = i < 256 ? '#ff955d' : '#82aafd'
       ctx.fillRect(
         positions.xy.get(i * 2),
         positions.xy.get(i * 2 + 1),

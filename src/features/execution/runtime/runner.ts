@@ -23,13 +23,15 @@ class TracedWorker extends Worker {
   constructor(url: URL | string, options?: WorkerOptions) {
     super(url, { ...options, type: 'classic' })
     const worker = ++workers
-    let current = 0
+    // A pipelined worker can receive the next request before the first reply.
+    const pending = new Map<number, number>()
     let closed = false
     const lifecycle = (state: 'starting' | 'ready' | 'retired' | 'failed') => {
       if (closed) return
       if (state === 'retired' || state === 'failed') {
         closed = true
-        if (current) trace('lost', current, { worker })
+        for (const id of pending.values()) trace('lost', id, { worker })
+        pending.clear()
       }
       if (worker <= 500) emit({ type: 'lifecycle', worker, state, at: clock() })
     }
@@ -44,7 +46,8 @@ class TracedWorker extends Worker {
     this.postMessage = (message, options: StructuredSerializeOptions | Transferable[] = {}) => {
       post(message, Array.isArray(options) ? { transfer: options } : options)
       if (message?.type === 'run') {
-        current = ids.get(message.input) ?? ++tasks
+        const current = ids.get(message.input) ?? ++tasks
+        pending.set(message.id, current)
         const label = String(message.key).startsWith('actor:')
           ? String(message.input.method ?? 'constructor').slice(0, 40)
           : undefined
@@ -62,12 +65,14 @@ class TracedWorker extends Worker {
           text: frame.text.slice(0, 8000),
         })
       } else if (frame?.type === 'ready') lifecycle('ready')
-      else if (current && (frame?.type === 'result' || frame?.type === 'error')) {
+      else if (frame?.type === 'result' || frame?.type === 'error') {
+        const current = pending.get(frame.id)
+        if (!current) return
+        pending.delete(frame.id)
         trace(frame.type, current, {
           worker,
           handler: Number.isFinite(frame.elapsed) ? frame.elapsed : undefined,
         })
-        current = 0
       }
     })
   }
@@ -120,14 +125,19 @@ async function run({ entry, files }: Program, core: string) {
     '(' +
     redirectConsole.toString() +
     ')((level,text)=>postMessage({type:"playground-log",level,text}));'
-  // Measure handler wall time in the worker, separately from RPC round trips.
+  // Measure receipt to reply, including time queued inside a pipelined worker.
   const timing = `
-   let startedAt
-   self.addEventListener('message', e=>{if(e.data?.type==='run')startedAt=performance.now()})
-   const sendReply=self.postMessage.bind(self)
-   self.postMessage=(data,...rest)=>{
-     if(data?.type==='result'||data?.type==='error')data.elapsed=performance.now()-startedAt
-     sendReply(data,...rest)
+   const arrivals = new Map()
+   self.addEventListener('message', ({ data }) => {
+     if (data?.type === 'run') arrivals.set(data.id, performance.now())
+   })
+   const sendReply = self.postMessage.bind(self)
+   self.postMessage = (data, ...rest) => {
+     if (data?.type === 'result' || data?.type === 'error') {
+       data.elapsed = performance.now() - arrivals.get(data.id)
+       arrivals.delete(data.id)
+     }
+     sendReply(data, ...rest)
    }
  `
   const wrap = (code: string) => taskWorker(moduleUrl(intercept + '\n' + code), timing)

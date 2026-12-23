@@ -60,6 +60,7 @@ function Timeline({ run }: { run: Run }) {
             key={r.id}
             className="trace-row"
             aria-pressed={selected?.id === r.id}
+            title={r.state === 'result' ? 'Elapsed time from submission to result' : r.state}
             data-state={r.state}
             onClick={() => setSelection(r.id)}
           >
@@ -81,7 +82,13 @@ function Timeline({ run }: { run: Run }) {
                 style={{ left: pct(r.sent), width: pct(r.end - r.sent) }}
               />
             </span>
-            <span>{r.state === 'full' ? 'Rejected' : r.state === 'result' ? 'Done' : r.state}</span>
+            <span>
+              {r.state === 'full'
+                ? 'Rejected'
+                : r.state === 'result'
+                  ? milliseconds(r.end - r.start)
+                  : r.state}
+            </span>
           </button>
         ))}
       </div>

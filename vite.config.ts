@@ -74,6 +74,11 @@ export default defineConfig({
       },
     },
   },
-  plugins: [threadly({ crossOriginIsolation: true }), react(), tailwindcss(), browserRuntime()],
+  plugins: [
+    threadly({ dom: true, crossOriginIsolation: true }),
+    react(),
+    tailwindcss(),
+    browserRuntime(),
+  ],
   build: { target: 'es2022', rollupOptions: { input: ['index.html', 'labs/index.html'] } },
 })

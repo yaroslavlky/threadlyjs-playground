@@ -23,8 +23,8 @@ export const schedulerTrace: Plugin = {
           'globalThis.__observe?.("enqueue", job.input, job.transfer); this.queue.push(job);',
         )
         insert(
-          'slot.job = this.queue.shift();',
-          'slot.job = this.queue.shift(); globalThis.__observe?.("assign", slot.job.input);',
+          'slot.jobs.push(job);',
+          'slot.jobs.push(job); globalThis.__observe?.("assign", job.input);',
         )
         insert(
           'job.result.reject(reason);',

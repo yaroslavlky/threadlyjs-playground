@@ -3,6 +3,7 @@ import {
   Boxes,
   Braces,
   Timer,
+  AppWindow,
   CircleSlash,
   Layers3,
   ArrowRightLeft,
@@ -31,7 +32,7 @@ type Control = [key: string, min: number, max: number, step?: number]
 type Options = {
   lab?: boolean
   experimental?: boolean
-  memory?: boolean
+  isolated?: boolean
   extra?: string
   controls?: Control[]
 }
@@ -132,6 +133,13 @@ export const groups = [
         { controls: [['size', 1, 4]] },
       ),
       example(
+        'pipeline',
+        'Pipelining and batches',
+        Layers3,
+        'Calls 2 and 3 overlap on the timeline but run in order. Call 4 batches both inputs. Turn off `pipeline` to compare.',
+        'api/pool/',
+      ),
+      example(
         'backpressure',
         'Queue overflow',
         Boxes,
@@ -227,7 +235,7 @@ export const groups = [
         Database,
         'Two tasks update the same counter. Run a few times to see how many updates a simple read and write can lose.',
         'architecture/memory-model/',
-        { lab: true, memory: true },
+        { lab: true, isolated: true },
       ),
       example(
         'particles',
@@ -235,13 +243,21 @@ export const groups = [
         Atom,
         'Each worker moves one color of dots. Change the speed or pause the animation to see the two groups.',
         'api/fixed/',
-        { lab: true, memory: true, experimental: true },
+        { lab: true, isolated: true, experimental: true },
       ),
     ],
   },
   {
     title: 'Applications',
     examples: [
+      example(
+        'dom',
+        'DOM access',
+        AppWindow,
+        'Edit the text and run the analyzer. A task reads the field through the read-only DOM bridge, then counts words in the worker.',
+        'integrations/browser/',
+        { lab: true, isolated: true, experimental: true },
+      ),
       example(
         'performance',
         'UI responsiveness',
@@ -262,7 +278,7 @@ export const groups = [
         'image',
         'Image processing',
         Image,
-        'Choose a photo or use the gradient. Adjust the exposure and watch the brightness histogram shift.',
+        'Choose a photo or use the sunset. Adjust the exposure and watch the brightness histogram shift.',
         'guide/data/',
         { lab: true },
       ),

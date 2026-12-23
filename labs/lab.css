@@ -1,9 +1,11 @@
 :root {
   color-scheme: dark;
-  font: 14px/1.6 system-ui;
-  background: #11151c;
-  color: #dfe7ea;
-  accent-color: #68dfb3;
+  font:
+    14px/1.6 'Geist Variable',
+    system-ui;
+  background: #121212;
+  color: #f2f2f2;
+  accent-color: #ff955d;
 }
 body {
   margin: 0 auto;
@@ -16,20 +18,21 @@ h2 {
   letter-spacing: -0.4px;
 }
 button,
+textarea,
 input,
 select {
   font: inherit;
   margin: 5px 5px 5px 0;
   padding: 5px 9px;
   border-radius: 6px;
-  border: 1px solid #354054;
-  background: #1c2531;
+  border: 1px solid #393939;
+  background: #222222;
   max-width: 100%;
   box-sizing: border-box;
 }
 button {
-  background: #68dfb3;
-  color: #0e2920;
+  background: #ff955d;
+  color: #180e08;
   font-weight: 600;
   padding-inline: 14px;
   cursor: pointer;
@@ -42,15 +45,17 @@ canvas {
   width: 100%;
   margin: 1rem 0;
   border-radius: 8px;
-  background: #1a2224;
+  background: #1d1d1d;
 }
 output,
 pre {
   display: block;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font: 14px/1.7 monospace;
-  color: #86e6c6;
+  font:
+    13px/1.7 'Geist Mono Variable',
+    monospace;
+  color: #ffb78d;
   margin: 1rem 0;
 }
 progress {
@@ -66,4 +71,24 @@ label {
 }
 meter {
   width: 100%;
+}
+textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  padding: 12px;
+}
+a {
+  color: #ffb78d;
+  text-underline-offset: 3px;
+}
+button:disabled {
+  opacity: 0.6;
+}
+button:hover:enabled {
+  background: #ffb186;
+}
+:focus-visible {
+  outline: 2px solid #ff955d;
+  outline-offset: 3px;
 }
