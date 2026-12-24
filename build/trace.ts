@@ -27,8 +27,8 @@ export const schedulerTrace: Plugin = {
           'slot.jobs.push(job); globalThis.__observe?.("assign", job.input);',
         )
         insert(
-          'job.result.reject(reason);',
-          'globalThis.__observe?.(reason?.name === "TimeoutError" ? "timeout" : "cancel", job.input); job.result.reject(reason);',
+          'job.cancelled = true;',
+          'if (!job.cancelled) globalThis.__observe?.(reason?.name === "TimeoutError" ? "timeout" : "cancel", job.input); job.cancelled = true;',
         )
         return { contents: code }
       },

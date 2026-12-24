@@ -231,9 +231,9 @@ export const groups = [
       ),
       example(
         'memory',
-        'Shared counters',
+        'Shared memory',
         Database,
-        'Two tasks update the same counter. Run a few times to see how many updates a simple read and write can lose.',
+        'Compare plain and atomic increments. Save each run in a shared array with a transaction.',
         'architecture/memory-model/',
         { lab: true, isolated: true },
       ),

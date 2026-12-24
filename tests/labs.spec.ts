@@ -98,7 +98,11 @@ for (const [id, result] of [
       await preview.getByText('Start independent scan').click()
       await expect(preview.locator('body')).toContainText('Finished · 100% 100000')
     }
-    if (id === 'memory') await expect(preview.locator('body')).toContainText('"total":1000')
+    if (id === 'memory') {
+      await expect(preview.locator('body')).toContainText('Same node: true')
+      await preview.getByRole('button', { name: 'Run again' }).click()
+      await expect(preview.locator('body')).toContainText('Shared history · 2 runs')
+    }
     if (id === 'image') {
       await preview.getByRole('slider').press('End')
       await expect(preview.locator('output')).toContainText('exposure 100')
